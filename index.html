@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>یادینو (YADINO) | سامانه هوشمند آزمون آنلاین و صدور گواهی</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Vazirmatn', 'Tahoma', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#F5F3FF', 100: '#EDE9FE', 200: '#DDD6FE',
+              500: '#8B5CF6', 600: '#7C3AED', 700: '#6D28D9', 800: '#5B21B6', 900: '#4C1D95'
+            },
+            emerald: {
+              50: '#ECFDF5', 100: '#D1FAE5', 500: '#10B981', 600: '#059669', 700: '#047857'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    * { font-family: 'Vazirmatn', Tahoma, sans-serif; box-sizing: border-box; }
+    body { background-color: #F8FAFC; color: #0F172A; overflow-x: hidden; }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 4px 20px -2px rgba(109, 40, 217, 0.06);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #6D28D9 0%, #7C3AED 100%);
+      color: #fff;
+      transition: all .2s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .btn-emerald {
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      color: #fff;
+      transition: all .2s ease;
+    }
+    .btn-emerald:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .cert-canvas {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1.414 / 1;
+      background-color: #ffffff;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      border: 10px solid #6D28D9;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+      user-select: none;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .cert-element {
+      position: absolute;
+      cursor: move;
+      touch-action: none;
+      transform: translate(-50%, -50%);
+      transition: outline 0.15s;
+      line-height: 1.35;
+    }
+    .cert-element.selected {
+      outline: 2px dashed #10B981;
+      outline-offset: 4px;
+      background: rgba(16, 185, 129, 0.08);
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #print-cert-area, #print-cert-area * { visibility: visible; }
+      #print-cert-area {
+        position: fixed !important;
+        left: 0 !important; top: 0 !important;
+        width: 100vw !important; height: 100vh !important;
+        margin: 0 !important; padding: 0 !important;
+        display: flex !important; align-items: center; justify-content: center;
+        background: #fff !important;
+      }
+      .cert-canvas {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <div id="offline-banner" class="hidden bg-amber-500 text-white text-center py-2 px-4 text-sm font-bold sticky top-0 z-50">
+    <i class="fa-solid fa-wifi ml-2"></i> ارتباط اینترنت قطع است. پاسخ‌های شما موقتاً ذخیره می‌شوند و با برقراری ارتباط ارسال خواهند شد.
+  </div>
+
+  <div id="toast-container" class="fixed bottom-5 left-5 z-[100] flex flex-col gap-2 max-w-sm w-full px-3 pointer-events-none"></div>
+
+  <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[90] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-circle-question"></i>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-extrabold text-slate-900">تأیید عملیات</h3>
+      </div>
+      <p id="confirm-message" class="text-slate-600 text-sm leading-relaxed mb-6"></p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="confirm-cancel-btn" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition">انصراف</button>
+        <button id="confirm-ok-btn" class="px-5 py-2.5 rounded-xl btn-primary font-bold">تأیید و ادامه</button>
+      </div>
+    </div>
+  </div>
+
+  <header id="main-header" class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <button onclick="navigate('home')" class="flex items-center gap-3 text-right group">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-700 to-emerald-500 text-white flex items-center justify-center shadow-lg shadow-brand-700/20 group-hover:scale-105 transition">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-xl font-black tracking-tight text-slate-900">یادینو <span class="text-brand-700 font-extrabold text-sm">YADINO</span></div>
+          <div class="text-[11px] font-medium text-slate-500">سامانه آزمون آنلاین و صدور گواهی</div>
+        </div>
+      </button>
+
+      <nav class="flex flex-wrap items-center gap-2">
+        <button onclick="navigate('home')" class="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700 transition">صفحه اصلی</button>
+        <button onclick="navigate('verify')" class="px-3.5 py-2 rounded-xl text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">
+          <i class="fa-solid fa-qrcode ml-1.5"></i>استعلام گواهی
+        </button>
+        <button onclick="navigate('student-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-emerald shadow-sm">
+          <i class="fa-solid fa-user-graduate ml-1.5"></i>ورود دانش‌آموزان
+        </button>
+        <button onclick="navigate('admin-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-primary shadow-sm">
+          <i class="fa-solid fa-shield-halved ml-1.5"></i>ورود مدیر
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app-root" class="flex-1 w-full"></main>
+  <div id="print-cert-area" class="hidden"></div>
+
+  <footer id="main-footer" class="bg-white border-t border-slate-200 mt-14 py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-500">
+      <div class="flex items-center gap-2 font-semibold text-slate-700">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        سامانه آزمون آنلاین یادینو (YADINO)
+      </div>
+      <div id="db-status-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-100">
+        <i class="fa-solid fa-database"></i>
+        <span>در حال بررسی اتصال Supabase...</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const SUPABASE_URL = 'https://xbfwgiqyybguxljrawao.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_iOgXMhfO0MDd0R2ADmeqtQ_yt02v_70';
+
+    function getVerifyUrl(token) {
+      const base = `${window.location.origin}${window.location.pathname}`;
+      return `${base}?token=${encodeURIComponent(token)}`;
+    }
+
+    let supabaseClient = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (err) {
+      console.warn('Supabase init warning:', err);
+    }
+
+    const STORAGE_KEY = 'yadino_state_v5';
+
+    async function sha256Hex(str) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(str.trim());
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function generateSecureCode(prefix = 'YDN') {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const arr = new Uint8Array(8);
+      crypto.getRandomValues(arr);
+      const token = Array.from(arr, n => chars[n % chars.length]).join('');
+      return `${prefix}-${token.slice(0,4)}-${token.slice(4,8)}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        info: 'bg-brand-700 text-white border-brand-600'
+      };
+      const icons = {
+        success: 'fa-circle-check', error: 'fa-circle-xmark',
+        warning: 'fa-triangle-exclamation', info: 'fa-circle-info'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span class="flex-1">${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(10px)'; setTimeout(() => el.remove(), 300); }, 3800);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise(resolve => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        const okBtn = document.getElementById('confirm-ok-btn');
+        const cancelBtn = document.getElementById('confirm-cancel-btn');
+        const cleanup = (val) => {
+          modal.classList.add('hidden');
+          okBtn.onclick = null; cancelBtn.onclick = null;
+          resolve(val);
+        };
+        okBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    function formatFaDate(iso) {
+      if (!iso) return '—';
+      try {
+        return new Date(iso).toLocaleString('fa-IR', {
+          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+      } catch { return iso; }
+    }
+
+    function formatSeconds(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function fromLocalInput(val) {
+      if (!val) return null;
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    }
+
+    function toLocalInput(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function downloadCSV(filename, headers, rows) {
+      const bom = '\uFEFF';
+      const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    const now = Date.now();
+    const defaultState = {
+      dbConnected: false,
+      currentView: 'home',
+      activeHomeTab: 'active',
+      studentSession: null,
+      adminSession: null,
+      adminTab: 'dashboard',
+      selectedExamId: null,
+      activeAttempt: null,
+      pendingVerifyToken: '',
+      certTemplate: {
+        title: 'گواهی‌نامه پایان دوره',
+        borderColor: '#6D28D9',
+        bgImage: '',
+        elements: {
+          title: { label: 'عنوان گواهی', x: 50, y: 18, w: 70, fontSize: 28, color: '#6D28D9', text: 'گواهی‌نامه پایان دوره' },
+          studentName: { label: 'نام دانش‌آموز', x: 50, y: 40, w: 70, fontSize: 26, color: '#0F172A' },
+          courseName: { label: 'نام دوره', x: 50, y: 55, w: 75, fontSize: 18, color: '#059669' },
+          certNumber: { label: 'شماره گواهی', x: 50, y: 69, w: 50, fontSize: 14, color: '#475569' },
+          issueDate: { label: 'تاریخ صدور', x: 24, y: 83, w: 34, fontSize: 13, color: '#475569' },
+          qr: { label: 'کد QR استعلام', x: 82, y: 78, w: 15, fontSize: 12, color: '#000000' }
+        }
+      },
+      exams: [
+        {
+          id: 'exam-js-101',
+          title: 'آزمون جامع مبانی جاوااسکریپت و وب',
+          courseName: 'دوره تخصصی توسعه وب یادینو',
+          description: 'سنجش مهارت‌های عملی در DOM، آرایه‌ها، توابع غیرهمگام و امنیت سمت کاربر.',
+          durationMinutes: 15,
+          passingScore: 60,
+          startsAt: new Date(now - 3600 * 1000 * 2).toISOString(),
+          endsAt: new Date(now + 3600 * 1000 * 24 * 7).toISOString(),
+          isPublished: true,
+          isActive: true,
+          rules: 'خروج از صفحه یا تغییر تب باعث ثبت تخلف و کسر ۵ ثانیه از زمان باقی‌مانده می‌شود.'
+        }
+      ],
+      questions: [
+        {
+          id: 'q1', examId: 'exam-js-101', order: 1, points: 50,
+          text: 'کدام رویداد مرورگر هنگام تغییر تب یا مخفی شدن صفحه اجرا می‌شود؟',
+          options: ['visibilitychange', 'onhover', 'onscrollend', 'dblclick'],
+          correctIndex: 0
+        },
+        {
+          id: 'q2', examId: 'exam-js-101', order: 2, points: 50,
+          text: 'بهترین روش ذخیره کدهای اختصاصی آزمون در دیتابیس چیست؟',
+          options: ['متن خام کد', 'هش یک‌طرفه (SHA-256)', 'LocalStorage', 'پارامتر URL'],
+          correctIndex: 1
+        }
+      ],
+      accessCodes: [],
+      attempts: [],
+      violations: [],
+      certificates: [
+        {
+          id: 'cert-demo-1',
+          certificateNumber: 'YDN-2026-0001',
+          verificationCode: 'YDNV-8899-VALID',
+          studentName: 'سارا محمدی',
+          examId: 'exam-js-101',
+          courseName: 'دوره تخصصی توسعه وب یادینو',
+          score: 100,
+          status: 'valid',
+          issuedAt: new Date(now - 86400 * 1000 * 2).toISOString()
+        }
+      ]
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const mergedTemplate = {
+            ...defaultState.certTemplate,
+            ...(parsed.certTemplate || {}),
+            elements: {
+              ...defaultState.certTemplate.elements,
+              ...((parsed.certTemplate && parsed.certTemplate.elements) || {})
+            }
+          };
+          return { ...defaultState, ...parsed, certTemplate: mergedTemplate };
+        }
+      } catch (e) { console.warn(e); }
+      return structuredClone(defaultState);
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          exams: state.exams,
+          questions: state.questions,
+          accessCodes: state.accessCodes,
+          attempts: state.attempts,
+          violations: state.violations,
+          certificates: state.certificates,
+          certTemplate: state.certTemplate,
+          studentSession: state.studentSession
+        }));
+      } catch (e) { console.warn(e); }
+    }
+
+    async function ensureDemoCode() {
+      const demoHash = await sha256Hex('YDN-DEMO-2026');
+      if (!state.accessCodes.some(c => c.codeHash === demoHash)) {
+        state.accessCodes.push({
+          id: 'code-demo-1',
+          examId: 'exam-js-101',
+          codeHash: demoHash,
+          maskedPreview: 'YDN-••••-2026',
+          status: 'unused',
+          usedByName: null,
+          usedAt: null,
+          createdAt: new Date().toISOString()
+        });
+        saveState();
+      }
+    }
+
+    async function checkSupabaseConnection() {
+      const badge = document.getElementById('db-status-badge');
+      if (!supabaseClient) {
+        badge.innerHTML = `<i class="fa-solid fa-circle-dot text-amber-500"></i><span>حالت محلی فعال</span>`;
+        return;
+      }
+      try {
+        const { error } = await supabaseClient.from('exams').select('id').limit(1);
+        if (!error) {
+          state.dbConnected = true;
+          badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>متصل به Supabase (xbfwgiqyybguxljrawao)</span>`;
+        } else {
+          badge.innerHTML = `<i class="fa-solid fa-database text-brand-600"></i><span>Supabase متصل (Fallback فعال)</span>`;
+        }
+      } catch (e) {
+        badge.innerHTML = `<i class="fa-solid fa-database text-brand-600"></i><span>حالت همگام‌سازی محلی</span>`;
+      }
+    }
+
+    let examTimerInterval = null;
+    let lastViolationTs = 0;
+
+    function getExamStatus(exam) {
+      const nowMs = Date.now();
+      const s = exam.startsAt ? new Date(exam.startsAt).getTime() : 0;
+      const e = exam.endsAt ? new Date(exam.endsAt).getTime() : Infinity;
+      if (!exam.isActive || nowMs > e) return 'finished';
+      if (nowMs < s) return 'upcoming';
+      return 'active';
+    }
+
+    function isExamAccessible(exam) {
+      if (!exam || !exam.isPublished || !exam.isActive) return false;
+      const nowMs = Date.now();
+      const s = exam.startsAt ? new Date(exam.startsAt).getTime() : 0;
+      const e = exam.endsAt ? new Date(exam.endsAt).getTime() : Infinity;
+      return nowMs >= s && nowMs <= e;
+    }
+
+    function detachAntiCheatListeners() {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('pagehide', handlePageHide);
+    }
+
+    function attachAntiCheatListeners() {
+      detachAntiCheatListeners();
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('blur', handleWindowBlur);
+      window.addEventListener('pagehide', handlePageHide);
+    }
+
+    function handleVisibilityChange() { if (document.hidden) recordViolation('visibilitychange'); }
+    function handleWindowBlur() { recordViolation('blur'); }
+    function handlePageHide() { recordViolation('pagehide'); }
+
+    async function recordViolation(eventType) {
+      if (state.currentView !== 'exam-live' || !state.activeAttempt || state.activeAttempt.status !== 'in_progress') return;
+      const nowMs = Date.now();
+      if (nowMs - lastViolationTs < 1500) return;
+      lastViolationTs = nowMs;
+
+      const eventId = `${state.activeAttempt.id}-${eventType}-${Math.floor(nowMs / 1500)}`;
+      const penaltySec = 5;
+
+      if (state.dbConnected && supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient.rpc('record_exam_violation', {
+            p_attempt_id: state.activeAttempt.id,
+            p_violation_type: eventType,
+            p_client_event_id: eventId
+          });
+          if (!error && data) {
+            state.activeAttempt.violationsCount = data.violation_count ?? (state.activeAttempt.violationsCount + 1);
+            state.activeAttempt.penaltySeconds = data.penalty_seconds ?? (state.activeAttempt.penaltySeconds + penaltySec);
+          }
+        } catch (err) {
+          console.warn('record_exam_violation RPC fallback:', err);
+        }
+      } else {
+        state.activeAttempt.violationsCount = (state.activeAttempt.violationsCount || 0) + 1;
+        state.activeAttempt.penaltySeconds = (state.activeAttempt.penaltySeconds || 0) + penaltySec;
+      }
+
+      state.activeAttempt.effectiveEndAt = new Date(new Date(state.activeAttempt.effectiveEndAt).getTime() - penaltySec * 1000).toISOString();
+      state.violations.unshift({
+        id: 'vio-' + Date.now(),
+        attemptId: state.activeAttempt.id,
+        studentName: state.activeAttempt.studentName,
+        eventType,
+        penaltySeconds: penaltySec,
+        createdAt: new Date().toISOString()
+      });
+      saveState();
+
+      updateExamTimerUI();
+      const vBadge = document.getElementById('live-violation-count');
+      const pBadge = document.getElementById('live-penalty-sec');
+      if (vBadge) vBadge.textContent = state.activeAttempt.violationsCount;
+      if (pBadge) pBadge.textContent = state.activeAttempt.penaltySeconds;
+      showToast(`خروج از صفحه شناسایی شد (${eventType}). ۵ ثانیه جریمه ثبت شد.`, 'warning');
+    }
+
+    function updateExamTimerUI() {
+      const el = document.getElementById('live-timer-display');
+      if (!el || !state.activeAttempt) return;
+      const remSec = Math.max(0, Math.floor((new Date(state.activeAttempt.effectiveEndAt).getTime() - Date.now()) / 1000));
+      el.textContent = formatSeconds(remSec);
+      if (remSec === 0 && state.activeAttempt.status === 'in_progress') {
+        finalizeExamSubmission(true);
+      }
+    }
+
+    function navigate(view, params = {}) {
+      if (state.currentView === 'exam-live' && view !== 'exam-live') {
+        detachAntiCheatListeners();
+        if (examTimerInterval) { clearInterval(examTimerInterval); examTimerInterval = null; }
+      }
+      if (params.examId) state.selectedExamId = params.examId;
+      state.currentView = view;
+
+      const header = document.getElementById('main-header');
+      const footer = document.getElementById('main-footer');
+      if (view === 'exam-live') {
+        header.classList.add('hidden');
+        footer.classList.add('hidden');
+      } else {
+        header.classList.remove('hidden');
+        footer.classList.remove('hidden');
+      }
+
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function render() {
+      const root = document.getElementById('app-root');
+      switch (state.currentView) {
+        case 'home': root.innerHTML = renderHome(); break;
+        case 'student-login': root.innerHTML = renderStudentLogin(); break;
+        case 'student-dashboard': root.innerHTML = renderStudentDashboard(); mountStudentQRs(); break;
+        case 'exam-details': root.innerHTML = renderExamDetails(); break;
+        case 'exam-live': root.innerHTML = renderLiveExam(); attachAntiCheatListeners(); startTimerLoop(); break;
+        case 'verify': root.innerHTML = renderVerifyPage(); mountVerifyFromToken(); break;
+        case 'admin-login': root.innerHTML = renderAdminLogin(); break;
+        case 'admin': root.innerHTML = renderAdminPanel(); if (state.adminTab === 'designer') mountDesignerCanvas(); break;
+        default: root.innerHTML = renderHome();
+      }
+    }
+
+    function startTimerLoop() {
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      updateExamTimerUI();
+      examTimerInterval = setInterval(updateExamTimerUI, 1000);
+    }
+
+    function renderHome() {
+      const tab = state.activeHomeTab;
+      const filteredExams = state.exams.filter(e => e.isPublished && getExamStatus(e) === tab);
+      return `
+        <section class="relative overflow-hidden bg-gradient-to-bl from-brand-900 via-brand-700 to-emerald-600 text-white py-14 px-4">
+          <div class="max-w-7xl mx-auto text-center lg:text-right">
+            <h1 class="text-3xl sm:text-5xl font-black leading-tight mb-4">برگزاری امن آزمون و صدور آنی گواهی با <span class="text-emerald-300">یادینو</span></h1>
+            <p class="text-brand-100 text-base sm:text-lg max-w-2xl mb-7">ورود بدون ایمیل با کد اختصاصی یک‌بارمصرف، زمان‌بندی دقیق آزمون و گواهی‌نامه مجهز به QR Code.</p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="navigate('student-login')" class="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold">ورود دانش‌آموزان</button>
+              <button onclick="navigate('verify')" class="px-7 py-3.5 rounded-2xl bg-white text-brand-800 hover:bg-brand-50 font-extrabold">استعلام گواهی</button>
+              <button onclick="navigate('admin-login')" class="px-6 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold">ورود مدیر</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-10">
+          <div class="glass-card rounded-3xl p-6 sm:p-8">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+              <h2 class="text-2xl font-black text-slate-900">فهرست آزمون‌های یادینو</h2>
+              <div class="inline-flex bg-slate-100 p-1.5 rounded-2xl gap-1">
+                ${[
+                  { id: 'active', label: 'فعال' },
+                  { id: 'upcoming', label: 'آینده' }
+                ].map(t => `<button onclick="state.activeHomeTab='${t.id}'; render();" class="px-4 py-2 rounded-xl text-sm font-bold ${tab === t.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">${t.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+              ${filteredExams.length === 0 ? '<div class="col-span-full text-center py-10 text-slate-400 font-bold">آزمونی در این بازه زمانی فعال نیست.</div>' : filteredExams.map(exam => `
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
+                  <div>
+                    <div class="text-xs font-bold text-brand-700 mb-2">${exam.courseName}</div>
+                    <h3 class="text-lg font-extrabold text-slate-900 mb-2">${exam.title}</h3>
+                    <p class="text-sm text-slate-500 mb-3">${exam.description}</p>
+                    <div class="text-[11px] text-slate-500 mb-4 space-y-1">
+                      <div>شروع: ${formatFaDate(exam.startsAt)}</div>
+                      <div>پایان: ${formatFaDate(exam.endsAt)}</div>
+                    </div>
+                  </div>
+                  <button onclick="navigate('exam-details', {examId:'${exam.id}'})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">مشاهده و ورود</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderStudentLogin() {
+      const availableExams = state.exams.filter(e => isExamAccessible(e));
+      return `
+        <section class="max-w-lg mx-auto px-4 py-12">
+          <div class="glass-card rounded-3xl p-8">
+            <h2 class="text-2xl font-black text-slate-900 text-center mb-6">ورود دانش‌آموزان (بدون ایمیل)</h2>
+            <form onsubmit="handleStudentLogin(event)" class="space-y-4">
+              <select id="stu-exam-select" required class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                ${availableExams.length === 0
+                  ? '<option value="">در حال حاضر آزمونی در بازه مجاز نیست</option>'
+                  : availableExams.map(e => `<option value="${e.id}" ${state.selectedExamId === e.id ? 'selected' : ''}>${e.title}</option>`).join('')}
+              </select>
+              <input id="stu-fullname" type="text" required placeholder="نام و نام خانوادگی" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" />
+              <input id="stu-code" type="text" required dir="ltr" placeholder="YDN-XXXX-XXXX" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono text-center uppercase" />
+              <p class="text-xs text-slate-400">کد آزمایشی: <code class="font-bold text-brand-700">YDN-DEMO-2026</code></p>
+              <button type="submit" ${availableExams.length === 0 ? 'disabled' : ''} class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-sm disabled:opacity-50">تأیید کد و ورود</button>
+            </form>
+          </div>
+        </section>
+      `;
+    }
+
+    async function handleStudentLogin(e) {
+      e.preventDefault();
+      const examId = document.getElementById('stu-exam-select').value;
+      const exam = state.exams.find(x => x.id === examId);
+      if (!exam || !isExamAccessible(exam)) return showToast('این آزمون در بازه زمانی مجاز نیست.', 'error');
+
+      const fullName = document.getElementById('stu-fullname').value.trim();
+      const rawCode = document.getElementById('stu-code').value.trim().toUpperCase();
+      if (fullName.length < 2) return showToast('نام و نام خانوادگی معتبر نیست.', 'error');
+
+      if (state.dbConnected && supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient.rpc('verify_and_consume_access_code', {
+            p_raw_code: rawCode,
+            p_student_name: fullName,
+            p_exam_id: examId
+          });
+          if (!error && data && data.success) {
+            state.studentSession = { fullName, examId, attemptId: data.attempt_id };
+            saveState();
+            showToast('کد در سرور تأیید و مصرف شد.', 'success');
+            return navigate('student-dashboard');
+          }
+          if (data && data.error) return showToast(data.error, 'error');
+        } catch (err) {
+          console.warn('RPC fallback:', err);
+        }
+      }
+
+      const codeHash = await sha256Hex(rawCode);
+      const codeRecord = state.accessCodes.find(c => c.codeHash === codeHash);
+      if (!codeRecord) return showToast('کد اختصاصی نامعتبر است.', 'error');
+      if (codeRecord.examId !== examId) return showToast('این کد متعلق به آزمون انتخاب‌شده نیست.', 'error');
+      if (codeRecord.status !== 'unused') return showToast('این کد قبلاً مصرف شده یا باطل است.', 'error');
+
+      codeRecord.status = 'used';
+      codeRecord.usedByName = fullName;
+      codeRecord.usedAt = new Date().toISOString();
+      state.studentSession = { fullName, examId, codeId: codeRecord.id };
+      saveState();
+      showToast('ورود انجام شد.', 'success');
+      navigate('student-dashboard');
+    }
+
+    function renderStudentDashboard() {
+      if (!state.studentSession) return renderStudentLogin();
+      const { fullName } = state.studentSession;
+      const myAttempts = state.attempts.filter(a => a.studentName === fullName);
+      const myCerts = state.certificates.filter(c => c.studentName === fullName);
+      return `
+        <section class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+          <div class="glass-card rounded-3xl p-6 flex items-center justify-between">
+            <div><div class="text-xs font-bold text-emerald-600">پنل دانش‌آموز</div><h2 class="text-2xl font-black">${fullName}</h2></div>
+            <button onclick="state.studentSession=null; saveState(); navigate('home');" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm">خروج</button>
+          </div>
+          <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+            ${state.exams.filter(e => isExamAccessible(e)).map(exam => {
+              const att = myAttempts.find(a => a.examId === exam.id);
+              return `
+                <div class="glass-card rounded-2xl p-5">
+                  <h4 class="font-extrabold mb-2">${exam.title}</h4>
+                  ${att ? `<div class="text-xs font-bold ${att.passed ? 'text-emerald-600' : 'text-rose-600'} mb-3">نمره: ${att.score}% | تخلف: ${att.violationsCount || 0}</div>` : ''}
+                  <button onclick="navigate('exam-details', {examId:'${exam.id}'})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">${att ? 'مشاهده جزئیات' : 'شروع آزمون'}</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="grid md:grid-cols-2 gap-5">
+            ${myCerts.map(cert => `
+              <div class="glass-card rounded-2xl p-5 flex items-center gap-4">
+                <div id="stu-qr-${cert.id}" class="p-2 bg-white border rounded-xl"></div>
+                <div>
+                  <div class="font-extrabold">${cert.courseName}</div>
+                  <div class="text-xs font-mono text-slate-500">${cert.certificateNumber}</div>
+                  <div class="text-xs text-slate-500 mt-0.5">تاریخ صدور: ${formatFaDate(cert.issuedAt)}</div>
+                  <button onclick="printCertificateById('${cert.id}')" class="mt-2 px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function mountStudentQRs() {
+      if (!state.studentSession) return;
+      state.certificates.filter(c => c.studentName === state.studentSession.fullName).forEach(cert => {
+        const box = document.getElementById(`stu-qr-${cert.id}`);
+        if (box && window.QRCode) {
+          box.innerHTML = '';
+          new QRCode(box, { text: getVerifyUrl(cert.verificationCode), width: 80, height: 80 });
+        }
+      });
+    }
+
+    function renderExamDetails() {
+      const exam = state.exams.find(e => e.id === state.selectedExamId) || state.exams[0];
+      const accessible = isExamAccessible(exam);
+      return `
+        <section class="max-w-3xl mx-auto px-4 py-10">
+          <div class="glass-card rounded-3xl p-8 space-y-5">
+            <h1 class="text-2xl font-black">${exam.title}</h1>
+            <p class="text-slate-600 text-sm">${exam.description}</p>
+            <div class="text-xs text-slate-600 bg-slate-50 rounded-2xl p-4 space-y-1">
+              <div>شروع: <strong>${formatFaDate(exam.startsAt)}</strong></div>
+              <div>پایان: <strong>${formatFaDate(exam.endsAt)}</strong></div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${exam.rules}</div>
+            ${accessible
+              ? `<button onclick="startExamAttempt('${exam.id}')" class="w-full py-4 rounded-2xl btn-emerald font-black">شروع رسمی آزمون</button>`
+              : `<div class="w-full py-4 rounded-2xl bg-rose-50 text-rose-700 font-bold text-center">این آزمون خارج از بازه زمانی مجاز است و امکان شروع ندارد.</div>`}
+          </div>
+        </section>
+      `;
+    }
+
+    function startExamAttempt(examId) {
+      if (!state.studentSession) return navigate('student-login', { examId });
+      const exam = state.exams.find(e => e.id === examId);
+      if (!exam || !isExamAccessible(exam)) {
+        return showToast('این آزمون در بازه زمانی مجاز نیست یا مهلت آن تمام شده است.', 'error');
+      }
+      const startMs = Date.now();
+      const endByDuration = startMs + exam.durationMinutes * 60 * 1000;
+      const examEndMs = exam.endsAt ? new Date(exam.endsAt).getTime() : endByDuration;
+      const effectiveEndMs = Math.min(endByDuration, examEndMs);
+
+      state.activeAttempt = {
+        id: state.studentSession.attemptId || ('att-' + Date.now()),
+        examId,
+        studentName: state.studentSession.fullName,
+        currentIndex: 0,
+        answers: {},
+        startedAt: new Date(startMs).toISOString(),
+        effectiveEndAt: new Date(effectiveEndMs).toISOString(),
+        violationsCount: 0,
+        penaltySeconds: 0,
+        status: 'in_progress'
+      };
+      saveState();
+      navigate('exam-live');
+    }
+
+    function renderLiveExam() {
+      const att = state.activeAttempt;
+      const exam = state.exams.find(e => e.id === att.examId);
+      const questions = state.questions.filter(q => q.examId === att.examId);
+      const q = questions[att.currentIndex];
+      return `
+        <div class="min-h-screen bg-slate-50">
+          <div class="bg-white border-b sticky top-0 z-30 px-4 py-3 flex items-center justify-between">
+            <div class="font-bold text-sm">${exam.title} — ${att.studentName}</div>
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1 rounded-xl bg-amber-50 text-amber-800 text-xs font-bold">تخلف: <span id="live-violation-count">${att.violationsCount}</span> | جریمه: <span id="live-penalty-sec">${att.penaltySeconds}</span>ث</span>
+              <span id="live-timer-display" class="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-mono font-black">--:--</span>
+            </div>
+          </div>
+          <div class="max-w-3xl mx-auto px-4 py-8">
+            <div class="glass-card rounded-3xl p-7 space-y-5">
+              <div class="text-xs font-bold text-brand-700">سؤال ${att.currentIndex + 1} از ${questions.length}</div>
+              <h2 class="text-xl font-extrabold">${q.text}</h2>
+              <div class="space-y-2.5">
+                ${q.options.map((opt, idx) => `
+                  <button onclick="state.activeAttempt.answers['${q.id}']=${idx}; saveState(); render();" class="w-full text-right p-4 rounded-2xl border-2 ${att.answers[q.id] === idx ? 'border-brand-600 bg-brand-50 font-bold' : 'border-slate-200 bg-white'}">${opt}</button>
+                `).join('')}
+              </div>
+              <div class="flex justify-between pt-4">
+                <button onclick="state.activeAttempt.currentIndex=Math.max(0,state.activeAttempt.currentIndex-1); render();" class="px-5 py-2.5 rounded-xl border font-bold text-sm">قبلی</button>
+                ${att.currentIndex === questions.length - 1
+                  ? `<button onclick="confirmFinalSubmit()" class="px-6 py-2.5 rounded-xl btn-emerald font-bold text-sm">ارسال نهایی</button>`
+                  : `<button onclick="state.activeAttempt.currentIndex=Math.min(${questions.length - 1},state.activeAttempt.currentIndex+1); render();" class="px-5 py-2.5 rounded-xl btn-primary font-bold text-sm">بعدی</button>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function confirmFinalSubmit() {
+      if (await showConfirm('تأیید ارسال نهایی', 'پس از ارسال نهایی امکان تغییر پاسخ وجود ندارد.')) finalizeExamSubmission(false);
+    }
+
+    function finalizeExamSubmission(autoExpired = false) {
+      const att = state.activeAttempt;
+      detachAntiCheatListeners();
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      const exam = state.exams.find(e => e.id === att.examId);
+      const questions = state.questions.filter(q => q.examId === att.examId);
+      let earned = 0, total = 0;
+      questions.forEach(q => { total += q.points; if (att.answers[q.id] === q.correctIndex) earned += q.points; });
+      const score = total > 0 ? Math.round((earned / total) * 100) : 0;
+      const passed = score >= exam.passingScore;
+      att.status = 'completed'; att.score = score; att.passed = passed;
+      state.attempts.unshift({ ...att });
+      if (passed) {
+        state.certificates.unshift({
+          id: 'cert-' + Date.now(),
+          certificateNumber: `YDN-${new Date().getFullYear()}-${String(state.certificates.length + 1).padStart(4, '0')}`,
+          verificationCode: generateSecureCode('YDNV'),
+          studentName: att.studentName,
+          examId: exam.id,
+          courseName: exam.courseName,
+          score, status: 'valid', issuedAt: new Date().toISOString()
+        });
+      }
+      state.activeAttempt = null;
+      saveState();
+      showToast(autoExpired ? 'زمان پایان یافت و ثبت شد.' : `نمره شما: ${score}%`, passed ? 'success' : 'warning');
+      navigate('student-dashboard');
+    }
+
+    function renderVerifyPage() {
+      return `
+        <section class="max-w-xl mx-auto px-4 py-12">
+          <div class="glass-card rounded-3xl p-8 text-center">
+            <h2 class="text-2xl font-black mb-4">استعلام گواهی‌نامه</h2>
+            <form onsubmit="handleVerifyCert(event)" class="flex gap-2 mb-5">
+              <input id="verify-input" type="text" dir="ltr" required placeholder="YDN-2026-0001" class="flex-1 px-4 py-3 rounded-xl border font-mono text-center uppercase" />
+              <button class="px-6 py-3 rounded-xl btn-emerald font-bold text-sm">استعلام</button>
+            </form>
+            <div id="verify-result-box"></div>
+          </div>
+        </section>
+      `;
+    }
+
+    function mountVerifyFromToken() {
+      if (!state.pendingVerifyToken) return;
+      const inp = document.getElementById('verify-input');
+      if (inp) {
+        inp.value = state.pendingVerifyToken;
+        state.pendingVerifyToken = '';
+        handleVerifyCert({ preventDefault: () => {} });
+      }
+    }
+
+    async function handleVerifyCert(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const q = document.getElementById('verify-input').value.trim().toUpperCase();
+      const box = document.getElementById('verify-result-box');
+      if (!q) return;
+
+      if (state.dbConnected && supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient.rpc('verify_certificate', { p_token: q });
+          if (!error && data) {
+            if (!data.found) return box.innerHTML = '<div class="p-4 rounded-xl bg-slate-100 font-bold">پیدا نشد</div>';
+            const dateStr = data.issued_at ? ` — تاریخ صدور: ${formatFaDate(data.issued_at)}` : '';
+            if (data.status === 'revoked') return box.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">باطل‌شده — ${data.student_name}${dateStr}</div>`;
+            return box.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">معتبر — ${data.student_name} (${data.course_name})${dateStr}</div>`;
+          }
+        } catch (err) {
+          console.warn('verify_certificate fallback:', err);
+        }
+      }
+
+      const cert = state.certificates.find(c => c.certificateNumber.toUpperCase() === q || c.verificationCode.toUpperCase() === q);
+      if (!cert) return box.innerHTML = '<div class="p-4 rounded-xl bg-slate-100 font-bold">پیدا نشد</div>';
+      const dateStr = cert.issuedAt ? ` — تاریخ صدور: ${formatFaDate(cert.issuedAt)}` : '';
+      if (cert.status === 'revoked') return box.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">باطل‌شده — ${cert.studentName}${dateStr}</div>`;
+      box.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">معتبر — ${cert.studentName} (${cert.courseName})${dateStr}</div>`;
+    }
+
+    function renderAdminLogin() {
+      return `
+        <section class="max-w-md mx-auto px-4 py-12">
+          <div class="glass-card rounded-3xl p-8">
+            <h2 class="text-2xl font-black text-center mb-2">ورود مدیر</h2>
+            <p class="text-xs text-slate-500 text-center mb-5">ورود فقط با حساب مدیر معتبر در Supabase Auth انجام می‌شود.</p>
+            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+              <input id="adm-email" type="email" dir="ltr" required placeholder="admin@yadino.ir" class="w-full px-4 py-3 rounded-xl border text-sm" />
+              <input id="adm-pass" type="password" dir="ltr" required placeholder="رمز عبور" class="w-full px-4 py-3 rounded-xl border text-sm" />
+              <button type="submit" class="w-full py-3.5 rounded-xl btn-primary font-extrabold text-sm">ورود</button>
+            </form>
+          </div>
+        </section>
+      `;
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('adm-email').value.trim();
+      const password = document.getElementById('adm-pass').value;
+      if (!supabaseClient) {
+        return showToast('سرویس احراز هویت Supabase در دسترس نیست. ورود مدیر لغو شد.', 'error');
+      }
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error || !data || !data.user) {
+        return showToast('ایمیل یا رمز عبور مدیر اشتباه است.', 'error');
+      }
+      state.adminSession = { email: data.user.email, role: 'admin' };
+      showToast('ورود مدیر با موفقیت انجام شد.', 'success');
+      navigate('admin');
+    }
+
+    async function logoutAdmin() {
+      if (supabaseClient) {
+        try { await supabaseClient.auth.signOut(); } catch (_) {}
+      }
+      state.adminSession = null;
+      navigate('home');
+    }
+
+    function renderAdminPanel() {
+      if (!state.adminSession) return renderAdminLogin();
+      const tabs = ['dashboard','exams','codes','designer'];
+      return `
+        <section class="max-w-7xl mx-auto px-4 py-6">
+          <div class="flex justify-between items-center mb-5">
+            <h1 class="text-2xl font-black">پنل مدیریت یادینو</h1>
+            <button onclick="logoutAdmin()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">خروج</button>
+          </div>
+          <div class="flex flex-wrap gap-2 mb-6">
+            ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render();" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${t}</button>`).join('')}
+          </div>
+          ${state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm">آزمون‌ها: ${state.exams.length} | تلاش‌ها: ${state.attempts.length} | تخلفات: ${state.violations.length} | گواهی‌ها: ${state.certificates.length}</div>`}
+        </section>
+      `;
+    }
+
+    function renderAdminExams() {
+      const defaultStart = toLocalInput(new Date(Date.now() + 3600 * 1000));
+      const defaultEnd = toLocalInput(new Date(Date.now() + 13 * 3600 * 1000));
+      return `
+        <div class="space-y-6">
+          <form onsubmit="adminCreateExam(event)" class="glass-card rounded-2xl p-6 grid md:grid-cols-2 gap-4">
+            <input id="ex-title" type="text" required placeholder="عنوان آزمون" class="px-3 py-2.5 rounded-xl border text-sm" />
+            <input id="ex-course" type="text" required placeholder="نام دوره" class="px-3 py-2.5 rounded-xl border text-sm" />
+            <label class="text-xs font-bold text-slate-600">شروع دسترسی (تاریخ و ساعت)
+              <input id="ex-start" type="datetime-local" value="${defaultStart}" required class="mt-1 w-full px-3 py-2.5 rounded-xl border text-sm" />
+            </label>
+            <label class="text-xs font-bold text-slate-600">پایان دسترسی / حذف خودکار از لیست
+              <input id="ex-end" type="datetime-local" value="${defaultEnd}" required class="mt-1 w-full px-3 py-2.5 rounded-xl border text-sm" />
+            </label>
+            <input id="ex-duration" type="number" min="1" value="30" required placeholder="مدت آزمون (دقیقه)" class="px-3 py-2.5 rounded-xl border text-sm" />
+            <input id="ex-pass" type="number" min="1" max="100" value="60" required placeholder="حدنصاب قبولی (%)" class="px-3 py-2.5 rounded-xl border text-sm" />
+            <button type="submit" class="md:col-span-2 py-3 rounded-xl btn-primary font-bold text-sm">ثبت آزمون زمان‌بندی‌شده</button>
+          </form>
+
+          <div class="glass-card rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="font-black">آزمون‌های ثبت‌شده</h3>
+              <button type="button" onclick="purgeExpiredExams()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">حذف آزمون‌های منقضی‌شده</button>
+            </div>
+            <div class="space-y-2">
+              ${state.exams.map(e => `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border text-xs">
+                  <div><strong>${e.title}</strong> — وضعیت: <span>${getExamStatus(e)}</span></div>
+                  <div class="text-slate-500">${formatFaDate(e.startsAt)} تا ${formatFaDate(e.endsAt)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function adminCreateExam(e) {
+      e.preventDefault();
+      const startsAt = fromLocalInput(document.getElementById('ex-start').value);
+      const endsAt = fromLocalInput(document.getElementById('ex-end').value);
+      if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) {
+        return showToast('بازه زمانی شروع و پایان معتبر نیست.', 'error');
+      }
+      state.exams.unshift({
+        id: 'exam-' + Date.now(),
+        title: document.getElementById('ex-title').value.trim(),
+        courseName: document.getElementById('ex-course').value.trim(),
+        description: 'آزمون زمان‌بندی‌شده یادینو',
+        durationMinutes: Number(document.getElementById('ex-duration').value) || 30,
+        passingScore: Number(document.getElementById('ex-pass').value) || 60,
+        startsAt, endsAt,
+        isPublished: true, isActive: true,
+        rules: 'خروج از صفحه یا تغییر تب باعث ثبت تخلف و کسر ۵ ثانیه می‌شود.'
+      });
+      saveState();
+      showToast('آزمون زمان‌بندی‌شده ثبت شد.', 'success');
+      render();
+    }
+
+    async function purgeExpiredExams() {
+      const nowMs = Date.now();
+      const expired = state.exams.filter(e => e.endsAt && new Date(e.endsAt).getTime() < nowMs);
+      if (!expired.length) return showToast('آزمون منقضی‌شده‌ای برای حذف وجود ندارد.', 'info');
+      const ok = await showConfirm('حذف آزمون‌های منقضی‌شده', `${expired.length} آزمون منقضی‌شده حذف شوند؟`);
+      if (!ok) return;
+      const ids = expired.map(e => e.id);
+      state.exams = state.exams.filter(e => !ids.includes(e.id));
+      state.questions = state.questions.filter(q => !ids.includes(q.examId));
+      saveState();
+      if (state.dbConnected && supabaseClient && state.adminSession) {
+        try { await supabaseClient.from('exams').delete().in('id', ids); } catch (_) {}
+      }
+      showToast(`${expired.length} آزمون منقضی‌شده حذف شد.`, 'success');
+      render();
+    }
+
+    let lastGeneratedRawCodes = [];
+    function renderAdminCodes() {
+      return `
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <form onsubmit="adminGenerateCodes(event)" class="flex flex-wrap gap-3 items-end">
+            <select id="gen-exam" class="px-3 py-2.5 rounded-xl border text-sm">${state.exams.map(e => `<option value="${e.id}">${e.title}</option>`).join('')}</select>
+            <input id="gen-count" type="number" min="1" max="100" value="5" class="w-28 px-3 py-2.5 rounded-xl border text-sm" />
+            <button class="px-6 py-2.5 rounded-xl btn-primary font-bold text-sm">تولید کد</button>
+            ${lastGeneratedRawCodes.length ? `<button type="button" onclick="downloadCSV('yadino-codes.csv',['code','exam_id'],lastGeneratedRawCodes.map(c=>[c.raw,c.examId]))" class="px-5 py-2.5 rounded-xl btn-emerald font-bold text-sm">دانلود CSV</button>` : ''}
+          </form>
+          ${lastGeneratedRawCodes.length ? `<div class="flex flex-wrap gap-2 font-mono text-xs">${lastGeneratedRawCodes.map(c => `<span class="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg">${c.raw}</span>`).join('')}</div>` : ''}
+        </div>
+      `;
+    }
+
+    async function adminGenerateCodes(e) {
+      e.preventDefault();
+      const examId = document.getElementById('gen-exam').value;
+      const count = Number(document.getElementById('gen-count').value);
+      lastGeneratedRawCodes = [];
+      for (let i = 0; i < count; i++) {
+        const raw = generateSecureCode('YDN');
+        const hash = await sha256Hex(raw);
+        lastGeneratedRawCodes.push({ raw, examId });
+        state.accessCodes.unshift({ id: 'code-' + Date.now() + '-' + i, examId, codeHash: hash, maskedPreview: `${raw.slice(0,4)}••••${raw.slice(-4)}`, status: 'unused' });
+      }
+      saveState(); showToast(`${count} کد تولید شد.`, 'success'); render();
+    }
+
+    let selectedDesignerEl = 'studentName';
+
+    function handleCertBgFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.certTemplate.bgImage = reader.result;
+        saveState();
+        showToast('قالب تصویری گواهی اعمال شد.', 'success');
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderCertDesigner() {
+      const el = state.certTemplate.elements[selectedDesignerEl];
+      const sampleCert = state.certificates[0] || {
+        studentName: 'سارا محمدی',
+        courseName: 'دوره یادینو',
+        certificateNumber: 'YDN-2026-0001',
+        issuedAt: new Date().toISOString(),
+        verificationCode: 'YDNV-8899-VALID'
+      };
+      return `
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-4 glass-card rounded-2xl p-5 space-y-4">
+            <div class="space-y-2 border-b pb-4">
+              <div class="text-xs font-extrabold text-brand-700">قالب گواهی‌نامه</div>
+              <label class="block text-xs font-bold text-slate-600">آپلود عکس قالب آماده</label>
+              <input type="file" accept="image/*" onchange="handleCertBgFile(this)" class="w-full text-xs" />
+              <input type="text" dir="ltr" value="${state.certTemplate.bgImage && !state.certTemplate.bgImage.startsWith('data:') ? state.certTemplate.bgImage : ''}" placeholder="یا لینک عکس (مثلاً cert-bg.png)" onchange="state.certTemplate.bgImage=this.value.trim(); saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-xs" />
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-bold text-slate-600">رنگ حاشیه</label>
+                <input type="color" value="${state.certTemplate.borderColor}" onchange="state.certTemplate.borderColor=this.value; saveState(); render();" class="w-12 h-8 rounded border" />
+                <button type="button" onclick="state.certTemplate.bgImage=''; saveState(); render();" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">حذف عکس</button>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              <div class="text-xs font-extrabold text-emerald-700">تنظیم جایگاه و ظاهر هر بخش</div>
+              <select onchange="selectedDesignerEl=this.value; render();" class="w-full px-3 py-2 rounded-xl border text-sm font-bold">
+                ${Object.entries(state.certTemplate.elements).map(([k, v]) => `<option value="${k}" ${selectedDesignerEl===k?'selected':''}>${v.label}</option>`).join('')}
+              </select>
+              ${selectedDesignerEl === 'title' ? `
+                <input type="text" value="${el.text || ''}" onchange="state.certTemplate.elements.title.text=this.value; state.certTemplate.title=this.value; saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-sm" placeholder="متن عنوان گواهی" />
+              ` : ''}
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-xs text-slate-500">افقی X (%)
+                  <input type="number" step="0.5" min="0" max="100" value="${el.x}" onchange="state.certTemplate.elements[selectedDesignerEl].x=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                </label>
+                <label class="text-xs text-slate-500">عمودی Y (%)
+                  <input type="number" step="0.5" min="0" max="100" value="${el.y}" onchange="state.certTemplate.elements[selectedDesignerEl].y=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                </label>
+                <label class="text-xs text-slate-500">اندازه / عرض
+                  <input type="number" min="8" max="90" value="${selectedDesignerEl === 'qr' ? el.w : el.fontSize}" onchange="if(selectedDesignerEl==='qr'){state.certTemplate.elements.qr.w=Number(this.value);}else{state.certTemplate.elements[selectedDesignerEl].fontSize=Number(this.value);} saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                </label>
+                <label class="text-xs text-slate-500">رنگ متن
+                  <input type="color" value="${el.color || '#0F172A'}" onchange="state.certTemplate.elements[selectedDesignerEl].color=this.value; saveState(); render();" class="mt-1 w-full h-10 rounded-xl border" />
+                </label>
+              </div>
+              <button type="button" onclick="printCertificateById(state.certificates[0]?.id || 'cert-demo-1')" class="w-full py-2.5 rounded-xl btn-emerald font-bold text-xs">پیش‌نمایش چاپ / PDF</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-8 glass-card rounded-2xl p-5 space-y-3">
+            <div class="text-xs text-slate-500">هر بخش را با انگشت یا ماوس بکشید تا جابه‌جا شود.</div>
+            <div id="designer-canvas" class="cert-canvas rounded-xl" style="${getCertCanvasStyle()}">${buildCertInnerHTML(sampleCert, true)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getCertCanvasStyle() {
+      const bg = state.certTemplate.bgImage
+        ? `background-image:url('${state.certTemplate.bgImage.replace(/'/g, "%27")}');`
+        : '';
+      return `border-color:${state.certTemplate.borderColor};${bg}`;
+    }
+
+    function buildCertInnerHTML(cert, isEditor = false) {
+      const els = state.certTemplate.elements;
+      const cls = (k) => `cert-element ${isEditor && selectedDesignerEl === k ? 'selected' : ''}`;
+      const dateText = `تاریخ صدور: ${formatFaDate(cert.issuedAt)}`;
+      return `
+        <div data-key="title" class="${cls('title')} font-black text-center" style="left:${els.title.x}%;top:${els.title.y}%;width:${els.title.w}%;font-size:${els.title.fontSize}px;color:${els.title.color};">${els.title.text || state.certTemplate.title}</div>
+        <div data-key="studentName" class="${cls('studentName')} font-extrabold text-center" style="left:${els.studentName.x}%;top:${els.studentName.y}%;width:${els.studentName.w}%;font-size:${els.studentName.fontSize}px;color:${els.studentName.color};">${cert.studentName}</div>
+        <div data-key="courseName" class="${cls('courseName')} font-bold text-center" style="left:${els.courseName.x}%;top:${els.courseName.y}%;width:${els.courseName.w}%;font-size:${els.courseName.fontSize}px;color:${els.courseName.color};">${cert.courseName}</div>
+        <div data-key="certNumber" class="${cls('certNumber')} font-mono text-center" style="left:${els.certNumber.x}%;top:${els.certNumber.y}%;width:${els.certNumber.w}%;font-size:${els.certNumber.fontSize}px;color:${els.certNumber.color};">${cert.certificateNumber}</div>
+        <div data-key="issueDate" class="${cls('issueDate')} font-bold text-center" style="left:${els.issueDate.x}%;top:${els.issueDate.y}%;width:${els.issueDate.w}%;font-size:${els.issueDate.fontSize}px;color:${els.issueDate.color};">${dateText}</div>
+        <div data-key="qr" class="${cls('qr')} bg-white p-1 border rounded-lg" style="left:${els.qr.x}%;top:${els.qr.y}%;width:${els.qr.w}%;aspect-ratio:1/1;" id="cert-qr-slot"></div>
+      `;
+    }
+
+    function mountDesignerCanvas() {
+      const canvas = document.getElementById('designer-canvas');
+      if (!canvas) return;
+      const cert = state.certificates[0] || { verificationCode: 'YDNV-8899-VALID' };
+      const qrSlot = document.getElementById('cert-qr-slot');
+      if (qrSlot && window.QRCode) new QRCode(qrSlot, { text: getVerifyUrl(cert.verificationCode), width: 70, height: 70 });
+      canvas.querySelectorAll('.cert-element').forEach(node => {
+        node.onpointerdown = () => {
+          const key = node.dataset.key;
+          selectedDesignerEl = key;
+          const rect = canvas.getBoundingClientRect();
+          const onMove = (mEv) => {
+            const x = Math.max(0, Math.min(100, ((mEv.clientX - rect.left) / rect.width) * 100));
+            const y = Math.max(0, Math.min(100, ((mEv.clientY - rect.top) / rect.height) * 100));
+            state.certTemplate.elements[key].x = Number(x.toFixed(1));
+            state.certTemplate.elements[key].y = Number(y.toFixed(1));
+            node.style.left = `${x}%`; node.style.top = `${y}%`;
+          };
+          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); saveState(); render(); };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        };
+      });
+    }
+
+    function printCertificateById(certId) {
+      const cert = state.certificates.find(c => c.id === certId) || state.certificates[0];
+      if (!cert) return;
+      const area = document.getElementById('print-cert-area');
+      area.classList.remove('hidden');
+      area.innerHTML = `<div class="cert-canvas max-w-[1000px]" style="${getCertCanvasStyle()}">${buildCertInnerHTML(cert, false)}</div>`;
+      const qrSlot = area.querySelector('#cert-qr-slot');
+      if (qrSlot && window.QRCode) { qrSlot.innerHTML = ''; new QRCode(qrSlot, { text: getVerifyUrl(cert.verificationCode), width: 90, height: 90 }); }
+      setTimeout(() => { window.print(); area.classList.add('hidden'); }, 300);
+    }
+
+    window.addEventListener('online', () => document.getElementById('offline-banner').classList.add('hidden'));
+    window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
+
+    window.onload = async function () {
+      await ensureDemoCode();
+      await checkSupabaseConnection();
+      const token = new URLSearchParams(window.location.search).get('token');
+      if (token) {
+        state.pendingVerifyToken = token;
+        navigate('verify');
+      } else {
+        render();
+      }
+    };
+  </script>
+</body>
+</html>
