@@ -1409,7 +1409,7 @@
         const exam = state.exams.find(x => x.id === state.activeAttempt.examId);
         if (exam) {
           navigate('exam-live');
-          showToast('آزمون نیمه‌تمام از همین مرورگر بازیابی شد. زمان آزمون همچنان طبق سرور محاسبه می‌شود.', 'success');
+          showToast('آزمون نیمه‌تمام از همین برگه مرورگر بازیابی شد؛ مهلت نهایی در سرور کنترل می‌شود.', 'success');
         } else {
           state.activeAttempt = null;
           state.questions = [];
