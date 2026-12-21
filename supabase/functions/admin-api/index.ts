@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
       const [participants, exams, certificates] = await Promise.all([
         fetchRows("yadino_participants", `id=in.(${participantIds.join(",")})`, "id,full_name"),
         fetchRows("exams", `id=in.(${examIds.join(",")})`, "id,title,course_name"),
-        fetchRows("yadino_issued_certificates", `attempt_id=in.(${attemptIds.join(",")})`, "attempt_id,certificate_number,status,public_token,issued_at"),
+        fetchRows("yadino_issued_certificates", `attempt_id=in.(${attemptIds.join(",")})`, "id,attempt_id,certificate_number,status,public_token,issued_at"),
       ]);
       const pMap = new Map(participants.map((x: any) => [x.id, x]));
       const eMap = new Map(exams.map((x: any) => [x.id, x]));
@@ -124,6 +124,22 @@ Deno.serve(async (req: Request) => {
         course_name: eMap.get(x.exam_id)?.course_name || eMap.get(x.exam_id)?.title || "—",
         certificate: cMap.get(x.id) || null,
       })) });
+    }
+    if (body.action === "revoke_certificate") {
+      const certificateId = typeof body.certificate_id === "string" ? body.certificate_id : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(certificateId))
+        return json({ error: "INVALID_CERTIFICATE_ID" }, 400);
+      const response = await fetch(
+        `${supabaseUrl}/rest/v1/yadino_issued_certificates?id=eq.${encodeURIComponent(certificateId)}&status=eq.valid`,
+        { method: "PATCH", headers: {
+          apikey: serviceKey, Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json", Prefer: "return=representation",
+        }, body: JSON.stringify({ status: "revoked", revoked_at: new Date().toISOString() }) },
+      );
+      if (!response.ok) return json({ error: "CERTIFICATE_UPDATE_FAILED" }, 502);
+      const rows = await response.json();
+      if (!rows.length) return json({ error: "CERTIFICATE_NOT_FOUND_OR_ALREADY_REVOKED" }, 404);
+      return json({ success: true, certificate: rows[0] });
     }
     if (body.action === "list_exams") {
       const response = await fetch(
