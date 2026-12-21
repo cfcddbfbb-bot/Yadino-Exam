@@ -73,7 +73,7 @@ Deno.serve(async req => {
   if(body.action==="verify_certificate"){
    const token=typeof body.public_token==="string"?body.public_token.trim():"";
    if(!token||token.length>100)return json({error:"INVALID_TOKEN"},400);
-   const r=await rest("yadino_issued_certificates?public_token=eq."+encodeURIComponent(token)+"&select:certificate_number,status,issued_at,attempt_id");
+   const r=await rest("yadino_issued_certificates?public_token=eq."+encodeURIComponent(token)+"&select=certificate_number,status,issued_at,attempt_id");
    const rows=await r.json();if(!r.ok)return json({error:"CERTIFICATE_LOOKUP_FAILED"},502);
    if(!rows.length)return json({found:false});
    const a=await rest("yadino_student_attempts?id=eq."+rows[0].attempt_id+"&select=participant_id,exam_id");
