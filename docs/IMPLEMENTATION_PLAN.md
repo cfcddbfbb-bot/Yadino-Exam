@@ -37,3 +37,21 @@
 
 ## Release gate
 No production deployment until the identity/FK migration, function grants, RLS policies, admin token validation, and end-to-end tests are reviewed and pass. Do not modify the legacy Supabase project or delete its records as part of this rebuild.
+
+
+## Current implementation status (2026-12-21)
+- The new student tables are separate from legacy auth-linked attempts and certificates; legacy records are not imported or deleted.
+- `student-api` v5 uses `yadino_start_attempt` and `yadino_submit_attempt` database RPCs. Code consumption, attempt/session creation, scoring, answer storage, and certificate issuance are transactional.
+- Student answers may be partial; unanswered questions count as incorrect. The browser timer closes at the configured deadline; the submit RPC allows a 15-second transport grace for the final request.
+- A database trigger locks the question set after the first attempt begins, preventing later insert/update/delete operations from changing scoring.
+- Certificate lookup accepts either the public UUID token or the human-readable certificate number.
+- `admin-api` v11 includes exam creation/list/archive, access-code generation, question management, result listing, and certificate revocation. Admin gateway JWT verification remains enabled and each action also checks the HMAC session.
+- The admin UI and student API source pass a JavaScript syntax check; SQL transaction tests passed for normal submission and partial/empty submission, and the question-set lock was verified.
+- New student tables have RLS enabled and no direct `anon` table read privileges. Security Advisor still reports INFO findings for RLS-enabled tables without policies (intentional for the service-role-only data path), plus a project-wide leaked-password-protection warning unrelated to this custom student login.
+
+## Remaining release blockers
+- Run browser-based end-to-end tests for admin login, exam creation, code generation, student login, timed submission, certificate print/QR, verification by both identifiers, and certificate revocation.
+- Confirm the actual hosting URL and ensure the GitHub Pages site is deployed from the reviewed branch before merging.
+- Review admin API rate limiting and login abuse controls; CORS is not an authentication mechanism.
+- Complete a final review of admin audit logging and certificate PDF presentation.
+- Do not merge the draft pull request or publish the site until these checks pass.
