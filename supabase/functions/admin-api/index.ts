@@ -87,10 +87,43 @@ Deno.serve(async (req: Request) => {
     if (!body || typeof body.action !== "string") return json({ error: "INVALID_REQUEST" }, 400);
 
     if (body.action === "overview") {
-      const tables = ["exams", "attempts", "certificates", "exam_violations"];
+      const tables = ["exams", "yadino_student_attempts", "yadino_issued_certificates", "exam_violations"];
       const pairs = await Promise.all(tables.map(async table =>
         [table, await countRows(supabaseUrl, serviceKey, table)] as const));
       return json({ success: true, counts: Object.fromEntries(pairs) });
+    }
+    if (body.action === "list_results") {
+      const response = await fetch(
+        `${supabaseUrl}/rest/v1/yadino_student_attempts?select=id,exam_id,participant_id,status,score,passed,started_at,submitted_at,violation_count&order=started_at.desc&limit=500`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
+      );
+      if (!response.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
+      const attempts = await response.json();
+      const participantIds = [...new Set(attempts.map((x: any) => x.participant_id))];
+      const examIds = [...new Set(attempts.map((x: any) => x.exam_id))];
+      const attemptIds = attempts.map((x: any) => x.id);
+      const fetchRows = async (table: string, filter: string, select: string) => {
+        if (!filter) return [];
+        const r = await fetch(`${supabaseUrl}/rest/v1/${table}?${filter}&select=${select}`, {
+          headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+        });
+        if (!r.ok) throw new Error("DATABASE_QUERY_FAILED");
+        return await r.json();
+      };
+      const [participants, exams, certificates] = await Promise.all([
+        fetchRows("yadino_participants", `id=in.(${participantIds.join(",")})`, "id,full_name"),
+        fetchRows("exams", `id=in.(${examIds.join(",")})`, "id,title,course_name"),
+        fetchRows("yadino_issued_certificates", `attempt_id=in.(${attemptIds.join(",")})`, "attempt_id,certificate_number,status,public_token,issued_at"),
+      ]);
+      const pMap = new Map(participants.map((x: any) => [x.id, x]));
+      const eMap = new Map(exams.map((x: any) => [x.id, x]));
+      const cMap = new Map(certificates.map((x: any) => [x.attempt_id, x]));
+      return json({ success: true, results: attempts.map((x: any) => ({
+        ...x, student_name: pMap.get(x.participant_id)?.full_name || "—",
+        exam_title: eMap.get(x.exam_id)?.title || "—",
+        course_name: eMap.get(x.exam_id)?.course_name || eMap.get(x.exam_id)?.title || "—",
+        certificate: cMap.get(x.id) || null,
+      })) });
     }
     if (body.action === "list_exams") {
       const response = await fetch(
