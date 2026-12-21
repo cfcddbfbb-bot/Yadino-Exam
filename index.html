@@ -191,7 +191,7 @@
       console.warn('Supabase init warning:', err);
     }
 
-    const STORAGE_KEY = 'yadino_state_v5';
+    const STORAGE_KEY = 'yadino_state_v6'; // Fresh local namespace; prior demo/student state is not imported.
 
     async function sha256Hex(str) {
       const encoder = new TextEncoder();
@@ -309,51 +309,12 @@
           qr: { label: 'کد QR استعلام', x: 82, y: 78, w: 15, fontSize: 12, color: '#000000' }
         }
       },
-      exams: [
-        {
-          id: 'exam-js-101',
-          title: 'آزمون جامع مبانی جاوااسکریپت و وب',
-          courseName: 'دوره تخصصی توسعه وب یادینو',
-          description: 'سنجش مهارت‌های عملی در DOM، آرایه‌ها، توابع غیرهمگام و امنیت سمت کاربر.',
-          durationMinutes: 15,
-          passingScore: 60,
-          startsAt: new Date(now - 3600 * 1000 * 2).toISOString(),
-          endsAt: new Date(now + 3600 * 1000 * 24 * 7).toISOString(),
-          isPublished: true,
-          isActive: true,
-          rules: 'خروج از صفحه یا تغییر تب باعث ثبت تخلف و کسر ۵ ثانیه از زمان باقی‌مانده می‌شود.'
-        }
-      ],
-      questions: [
-        {
-          id: 'q1', examId: 'exam-js-101', order: 1, points: 50,
-          text: 'کدام رویداد مرورگر هنگام تغییر تب یا مخفی شدن صفحه اجرا می‌شود؟',
-          options: ['visibilitychange', 'onhover', 'onscrollend', 'dblclick'],
-          correctIndex: 0
-        },
-        {
-          id: 'q2', examId: 'exam-js-101', order: 2, points: 50,
-          text: 'بهترین روش ذخیره کدهای اختصاصی آزمون در دیتابیس چیست؟',
-          options: ['متن خام کد', 'هش یک‌طرفه (SHA-256)', 'LocalStorage', 'پارامتر URL'],
-          correctIndex: 1
-        }
-      ],
+      exams: [],
+      questions: [],
       accessCodes: [],
       attempts: [],
       violations: [],
-      certificates: [
-        {
-          id: 'cert-demo-1',
-          certificateNumber: 'YDN-2026-0001',
-          verificationCode: 'YDNV-8899-VALID',
-          studentName: 'سارا محمدی',
-          examId: 'exam-js-101',
-          courseName: 'دوره تخصصی توسعه وب یادینو',
-          score: 100,
-          status: 'valid',
-          issuedAt: new Date(now - 86400 * 1000 * 2).toISOString()
-        }
-      ]
+      certificates: []
     };
 
     function loadState() {
@@ -390,23 +351,6 @@
           studentSession: state.studentSession
         }));
       } catch (e) { console.warn(e); }
-    }
-
-    async function ensureDemoCode() {
-      const demoHash = await sha256Hex('YDN-DEMO-2026');
-      if (!state.accessCodes.some(c => c.codeHash === demoHash)) {
-        state.accessCodes.push({
-          id: 'code-demo-1',
-          examId: 'exam-js-101',
-          codeHash: demoHash,
-          maskedPreview: 'YDN-••••-2026',
-          status: 'unused',
-          usedByName: null,
-          usedAt: null,
-          createdAt: new Date().toISOString()
-        });
-        saveState();
-      }
     }
 
     async function checkSupabaseConnection() {
@@ -948,6 +892,16 @@
       }
     }
 
+    async function refreshAdminOverview() {
+      const result = await callAdminApi('overview');
+      if (result.error || !result.data?.success) {
+        showToast('دریافت آمار سرور انجام نشد؛ نشست یا API را بررسی کنید.', 'error');
+        return;
+      }
+      state.adminOverview = result.data.counts || {};
+      render();
+    }
+
     async function callAdminApi(action, payload = {}) {
       if (!state.adminSession?.token || Date.now() >= state.adminSession.expiresAt) {
         state.adminSession = null;
@@ -978,7 +932,7 @@
           <div class="flex flex-wrap gap-2 mb-6">
             ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render();" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${t}</button>`).join('')}
           </div>
-          ${state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm">آزمون‌ها: ${state.exams.length} | تلاش‌ها: ${state.attempts.length} | تخلفات: ${state.violations.length} | گواهی‌ها: ${state.certificates.length}</div>`}
+          ${state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm">آزمون‌ها: ${state.adminOverview?.exams ?? '—'} | تلاش‌ها: ${state.adminOverview?.attempts ?? '—'} | تخلفات: ${state.adminOverview?.exam_violations ?? '—'} | گواهی‌ها: ${state.adminOverview?.certificates ?? '—'} <button onclick="refreshAdminOverview()" class="mr-3 underline text-brand-700">به‌روزرسانی</button></div>`}
         </section>
       `;
     }
@@ -1223,7 +1177,6 @@
     window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
 
     window.onload = async function () {
-      await ensureDemoCode();
       await checkSupabaseConnection();
       const token = new URLSearchParams(window.location.search).get('token');
       if (token) {
