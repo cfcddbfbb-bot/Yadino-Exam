@@ -51,6 +51,26 @@ Deno.serve(async (req: Request) => {
     const sessionSecret = Deno.env.get("ADMIN_SESSION_SECRET");
     if (!adminId || !adminCode || !sessionSecret) return json({ error: "SERVER_CONFIGURATION_ERROR" }, 500);
 
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey) return json({ error: "SERVER_CONFIGURATION_ERROR" }, 500);
+    const clientIp = req.headers.get("cf-connecting-ip") || "unknown";
+    const ipBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionSecret + "|" + clientIp));
+    const ipHash = Array.from(new Uint8Array(ipBytes)).map(x => x.toString(16).padStart(2, "0")).join("");
+    const rateResponse = await fetch(supabaseUrl + "/rest/v1/rpc/yadino_admin_login_rate_limit", {
+      method: "POST",
+      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_ip_hash: ipHash }),
+    });
+    const rate = await rateResponse.json().catch(() => ({}));
+    if (!rateResponse.ok) return json({ error: "LOGIN_RATE_LIMIT_UNAVAILABLE" }, 503);
+    if (rate.allowed !== true) {
+      const retry = Math.max(1, Number(rate.retry_after_seconds) || 900);
+      return new Response(JSON.stringify({ error: "TOO_MANY_LOGIN_ATTEMPTS", retry_after_seconds: retry }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": String(retry) },
+      });
+    }
+
     const body = await req.json();
     const id = typeof body.id === "string" ? body.id : "";
     const code = typeof body.code === "string" ? body.code : "";
