@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
       const examIds = [...new Set(attempts.map((x: any) => x.exam_id))];
       const attemptIds = attempts.map((x: any) => x.id);
       const fetchRows = async (table: string, filter: string, select: string) => {
-        if (!filter) return [];
+        if (!filter || filter.endsWith("in.()")) return [];
         const r = await fetch(`${supabaseUrl}/rest/v1/${table}?${filter}&select=${select}`, {
           headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
         });
