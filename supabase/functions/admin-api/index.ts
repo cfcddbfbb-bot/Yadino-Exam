@@ -100,6 +100,28 @@ Deno.serve(async (req: Request) => {
       if (!response.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
       return json({ success: true, exams: await response.json() });
     }
+    if (body.action === "archive_exam") {
+      const examId = typeof body.exam_id === "string" ? body.exam_id : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(examId))
+        return json({ error: "INVALID_EXAM_ID" }, 400);
+      const response = await fetch(
+        `${supabaseUrl}/rest/v1/exams?id=eq.${encodeURIComponent(examId)}&archived_at=is.null`,
+        {
+          method: "PATCH",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify({ is_active: false, archived_at: new Date().toISOString() }),
+        },
+      );
+      if (!response.ok) return json({ error: "DATABASE_WRITE_FAILED" }, 502);
+      const rows = await response.json();
+      if (!rows.length) return json({ error: "EXAM_NOT_FOUND_OR_ALREADY_ARCHIVED" }, 404);
+      return json({ success: true, exam: rows[0] });
+    }
     if (body.action === "create_exam") {
       const title = typeof body.title === "string" ? body.title.trim() : "";
       const courseName = typeof body.course_name === "string" ? body.course_name.trim() : "";
