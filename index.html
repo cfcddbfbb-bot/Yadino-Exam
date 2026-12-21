@@ -944,75 +944,93 @@
       return `
         <div class="space-y-6">
           <form onsubmit="adminCreateExam(event)" class="glass-card rounded-2xl p-6 grid md:grid-cols-2 gap-4">
-            <input id="ex-title" type="text" required placeholder="عنوان آزمون" class="px-3 py-2.5 rounded-xl border text-sm" />
-            <input id="ex-course" type="text" required placeholder="نام دوره" class="px-3 py-2.5 rounded-xl border text-sm" />
-            <label class="text-xs font-bold text-slate-600">شروع دسترسی (تاریخ و ساعت)
+            <input id="ex-title" type="text" maxlength="180" required placeholder="عنوان آزمون" class="px-3 py-2.5 rounded-xl border text-sm" />
+            <input id="ex-course" type="text" maxlength="180" required placeholder="نام دوره" class="px-3 py-2.5 rounded-xl border text-sm" />
+            <label class="text-xs font-bold text-slate-600">شروع دسترسی
               <input id="ex-start" type="datetime-local" value="${defaultStart}" required class="mt-1 w-full px-3 py-2.5 rounded-xl border text-sm" />
             </label>
-            <label class="text-xs font-bold text-slate-600">پایان دسترسی / حذف خودکار از لیست
+            <label class="text-xs font-bold text-slate-600">پایان دسترسی
               <input id="ex-end" type="datetime-local" value="${defaultEnd}" required class="mt-1 w-full px-3 py-2.5 rounded-xl border text-sm" />
             </label>
-            <input id="ex-duration" type="number" min="1" value="30" required placeholder="مدت آزمون (دقیقه)" class="px-3 py-2.5 rounded-xl border text-sm" />
-            <input id="ex-pass" type="number" min="1" max="100" value="60" required placeholder="حدنصاب قبولی (%)" class="px-3 py-2.5 rounded-xl border text-sm" />
-            <button type="submit" class="md:col-span-2 py-3 rounded-xl btn-primary font-bold text-sm">ثبت آزمون زمان‌بندی‌شده</button>
+            <label class="text-xs font-bold text-slate-600">مدت آزمون (دقیقه)
+              <input id="ex-duration" type="number" min="1" max="600" value="30" required class="mt-1 w-full px-3 py-2.5 rounded-xl border text-sm" />
+            </label>
+            <label class="text-xs font-bold text-slate-600">حدنصاب قبولی (درصد)
+              <input id="ex-pass" type="number" min="1" max="100" value="60" required class="mt-1 w-full px-3 py-2.5 rounded-xl border text-sm" />
+            </label>
+            <label class="text-xs font-bold text-slate-600">دفعات مجاز شرکت
+              <input id="ex-attempts" type="number" min="1" max="20" value="1" required class="mt-1 w-full px-3 py-2.5 rounded-xl border text-sm" />
+            </label>
+            <button type="submit" class="md:col-span-2 py-3 rounded-xl btn-primary font-bold text-sm">ثبت آزمون در پایگاه‌داده</button>
           </form>
-
           <div class="glass-card rounded-2xl p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <h3 class="font-black">آزمون‌های ثبت‌شده</h3>
-              <button type="button" onclick="purgeExpiredExams()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">حذف آزمون‌های منقضی‌شده</button>
+              <h3 class="font-black">آزمون‌های ثبت‌شده در سرور</h3>
+              <button type="button" onclick="loadAdminExams()" class="px-4 py-2 rounded-xl border text-xs font-bold">به‌روزرسانی فهرست</button>
             </div>
             <div class="space-y-2">
               ${state.exams.map(e => `
                 <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border text-xs">
-                  <div><strong>${e.title}</strong> — وضعیت: <span>${getExamStatus(e)}</span></div>
+                  <div><strong>${escapeHtml(e.title || '')}</strong> — وضعیت: <span>${escapeHtml(getExamStatus(e))}</span></div>
                   <div class="text-slate-500">${formatFaDate(e.startsAt)} تا ${formatFaDate(e.endsAt)}</div>
+                  <div class="text-slate-500">مدت: ${Number(e.durationMinutes)||30} دقیقه | تلاش: ${Number(e.maxAttempts)||1}</div>
                 </div>
-              `).join('')}
+              `).join('') || '<p class="text-slate-500 text-sm">هنوز آزمونی در سرور ثبت نشده است.</p>'}
             </div>
           </div>
         </div>
       `;
     }
 
-    function adminCreateExam(e) {
-      e.preventDefault();
-      const startsAt = fromLocalInput(document.getElementById('ex-start').value);
-      const endsAt = fromLocalInput(document.getElementById('ex-end').value);
-      if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) {
-        return showToast('بازه زمانی شروع و پایان معتبر نیست.', 'error');
+    async function loadAdminExams() {
+      const result = await callAdminApi('list_exams');
+      if (result.error || !result.data?.success) {
+        showToast('دریافت فهرست آزمون‌ها از سرور ناموفق بود.', 'error');
+        return;
       }
-      state.exams.unshift({
-        id: 'exam-' + Date.now(),
-        title: document.getElementById('ex-title').value.trim(),
-        courseName: document.getElementById('ex-course').value.trim(),
-        description: 'آزمون زمان‌بندی‌شده یادینو',
-        durationMinutes: Number(document.getElementById('ex-duration').value) || 30,
-        passingScore: Number(document.getElementById('ex-pass').value) || 60,
-        startsAt, endsAt,
-        isPublished: true, isActive: true,
-        rules: 'خروج از صفحه یا تغییر تب باعث ثبت تخلف و کسر ۵ ثانیه می‌شود.'
-      });
-      saveState();
-      showToast('آزمون زمان‌بندی‌شده ثبت شد.', 'success');
+      state.exams = (result.data.exams || []).map(x => ({
+        id: x.id, title: x.title, courseName: x.course_name || '',
+        description: x.description || '', durationMinutes: x.duration_minutes || 30,
+        passingScore: x.pass_score || 60, maxAttempts: x.max_attempts || 1,
+        startsAt: x.starts_at, endsAt: x.ends_at, isActive: x.is_active,
+        archivedAt: x.archived_at
+      }));
       render();
     }
 
-    async function purgeExpiredExams() {
-      const nowMs = Date.now();
-      const expired = state.exams.filter(e => e.endsAt && new Date(e.endsAt).getTime() < nowMs);
-      if (!expired.length) return showToast('آزمون منقضی‌شده‌ای برای حذف وجود ندارد.', 'info');
-      const ok = await showConfirm('حذف آزمون‌های منقضی‌شده', `${expired.length} آزمون منقضی‌شده حذف شوند؟`);
-      if (!ok) return;
-      const ids = expired.map(e => e.id);
-      state.exams = state.exams.filter(e => !ids.includes(e.id));
-      state.questions = state.questions.filter(q => !ids.includes(q.examId));
-      saveState();
-      if (state.dbConnected && supabaseClient && state.adminSession) {
-        try { await supabaseClient.from('exams').delete().in('id', ids); } catch (_) {}
+    async function adminCreateExam(e) {
+      e.preventDefault();
+      const startsAt = fromLocalInput(document.getElementById('ex-start').value);
+      const endsAt = fromLocalInput(document.getElementById('ex-end').value);
+      const title = document.getElementById('ex-title').value.trim();
+      const courseName = document.getElementById('ex-course').value.trim();
+      const duration = Number(document.getElementById('ex-duration').value);
+      const passScore = Number(document.getElementById('ex-pass').value);
+      const maxAttempts = Number(document.getElementById('ex-attempts').value);
+      if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt))
+        return showToast('بازه زمانی شروع و پایان معتبر نیست.', 'error');
+      if (!title || !courseName || !Number.isInteger(duration) || duration < 1 || duration > 600
+        || !Number.isInteger(passScore) || passScore < 1 || passScore > 100
+        || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20)
+        return showToast('اطلاعات آزمون معتبر نیست.', 'error');
+      const button = e.submitter;
+      if (button) { button.disabled = true; button.textContent = 'در حال ثبت...'; }
+      const result = await callAdminApi('create_exam', {
+        title, course_name: courseName, description: 'آزمون زمان‌بندی‌شده یادینو',
+        duration_minutes: duration, pass_score: passScore, max_attempts: maxAttempts,
+        starts_at: startsAt, ends_at: endsAt
+      });
+      if (button) { button.disabled = false; button.textContent = 'ثبت آزمون در پایگاه‌داده'; }
+      if (result.error || !result.data?.success || !result.data.exam) {
+        showToast('ثبت آزمون در سرور انجام نشد؛ اتصال و مجوزها را بررسی کنید.', 'error');
+        return;
       }
-      showToast(`${expired.length} آزمون منقضی‌شده حذف شد.`, 'success');
-      render();
+      showToast('آزمون در پایگاه‌داده ثبت شد.', 'success');
+      await loadAdminExams();
+    }
+
+    async function purgeExpiredExams() {
+      showToast('حذف فیزیکی آزمون‌ها فعلاً غیرفعال است تا سوابق تلاش‌ها و گواهی‌ها محفوظ بمانند.', 'info');
     }
 
     let lastGeneratedRawCodes = [];
