@@ -441,46 +441,35 @@
       const nowMs = Date.now();
       if (nowMs - lastViolationTs < 1500) return;
       lastViolationTs = nowMs;
-
       const eventId = `${state.activeAttempt.id}-${eventType}-${Math.floor(nowMs / 1500)}`;
-      const penaltySec = 5;
-
-      if (state.dbConnected && supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient.rpc('record_exam_violation', {
-            p_attempt_id: state.activeAttempt.id,
-            p_violation_type: eventType,
-            p_client_event_id: eventId
+      try {
+        const data = await studentApi('record_violation', {
+          attempt_id: state.activeAttempt.id,
+          token: state.studentSession?.token,
+          event_type: eventType,
+          client_event_id: eventId
+        });
+        if (!data.success) throw new Error('VIOLATION_RECORD_FAILED');
+        state.activeAttempt.violationsCount = data.violation_count ?? state.activeAttempt.violationsCount;
+        state.activeAttempt.penaltySeconds = data.penalty_seconds ?? state.activeAttempt.penaltySeconds;
+        if (data.recorded) {
+          state.activeAttempt.effectiveEndAt = new Date(new Date(state.activeAttempt.effectiveEndAt).getTime() - 5000).toISOString();
+          state.violations.unshift({
+            id: eventId, attemptId: state.activeAttempt.id, studentName: state.activeAttempt.studentName,
+            eventType, penaltySeconds: 5, createdAt: new Date().toISOString()
           });
-          if (!error && data) {
-            state.activeAttempt.violationsCount = data.violation_count ?? (state.activeAttempt.violationsCount + 1);
-            state.activeAttempt.penaltySeconds = data.penalty_seconds ?? (state.activeAttempt.penaltySeconds + penaltySec);
-          }
-        } catch (err) {
-          console.warn('record_exam_violation RPC fallback:', err);
+          saveState();
+          showToast(`خروج از صفحه ثبت شد (${eventType})؛ ۵ ثانیه از زمان باقی‌مانده کسر شد.`, 'warning');
         }
-      } else {
-        state.activeAttempt.violationsCount = (state.activeAttempt.violationsCount || 0) + 1;
-        state.activeAttempt.penaltySeconds = (state.activeAttempt.penaltySeconds || 0) + penaltySec;
+        const vBadge = document.getElementById('live-violation-count');
+        const pBadge = document.getElementById('live-penalty-sec');
+        if (vBadge) vBadge.textContent = state.activeAttempt.violationsCount;
+        if (pBadge) pBadge.textContent = state.activeAttempt.penaltySeconds;
+        updateExamTimerUI();
+      } catch (err) {
+        console.warn('Server violation logging failed:', err);
+        showToast('ثبت تخلف در سرور انجام نشد؛ اتصال اینترنت را بررسی کنید.', 'error');
       }
-
-      state.activeAttempt.effectiveEndAt = new Date(new Date(state.activeAttempt.effectiveEndAt).getTime() - penaltySec * 1000).toISOString();
-      state.violations.unshift({
-        id: 'vio-' + Date.now(),
-        attemptId: state.activeAttempt.id,
-        studentName: state.activeAttempt.studentName,
-        eventType,
-        penaltySeconds: penaltySec,
-        createdAt: new Date().toISOString()
-      });
-      saveState();
-
-      updateExamTimerUI();
-      const vBadge = document.getElementById('live-violation-count');
-      const pBadge = document.getElementById('live-penalty-sec');
-      if (vBadge) vBadge.textContent = state.activeAttempt.violationsCount;
-      if (pBadge) pBadge.textContent = state.activeAttempt.penaltySeconds;
-      showToast(`خروج از صفحه شناسایی شد (${eventType}). ۵ ثانیه جریمه ثبت شد.`, 'warning');
     }
 
     function updateExamTimerUI() {
