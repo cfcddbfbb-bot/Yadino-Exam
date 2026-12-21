@@ -173,8 +173,9 @@
   </footer>
 
   <script>
-    const SUPABASE_URL = 'https://xbfwgiqyybguxljrawao.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_iOgXMhfO0MDd0R2ADmeqtQ_yt02v_70';
+    const SUPABASE_URL = 'https://kolrikwujrytifwyfbje.supabase.co';
+    // Public legacy anon key for Supabase JS gateway compatibility. Never place service-role keys here.
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtvbHJpa3d1anJ5dGlmd3lmYmplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDMzMzUsImV4cCI6MjExMzA3OTMzNX0.FgJZ4bxcADvKB49Lu40OljNiNIj7pj6j3MU71H1Cyx4';
 
     function getVerifyUrl(token) {
       const base = `${window.location.origin}${window.location.pathname}`;
@@ -419,7 +420,7 @@
         if (!error) {
           state.dbConnected = true;
           badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
-          badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>متصل به Supabase (xbfwgiqyybguxljrawao)</span>`;
+          badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>اتصال به Supabase پروژه یادینو</span>`;
         } else {
           badge.innerHTML = `<i class="fa-solid fa-database text-brand-600"></i><span>Supabase متصل (Fallback فعال)</span>`;
         }
@@ -903,11 +904,11 @@
         <section class="max-w-md mx-auto px-4 py-12">
           <div class="glass-card rounded-3xl p-8">
             <h2 class="text-2xl font-black text-center mb-2">ورود مدیر</h2>
-            <p class="text-xs text-slate-500 text-center mb-5">ورود فقط با حساب مدیر معتبر در Supabase Auth انجام می‌شود.</p>
+            <p class="text-xs text-slate-500 text-center mb-5">ورود امن با شناسه مدیر و کد اختصاصی</p>
             <form onsubmit="handleAdminLogin(event)" class="space-y-4">
-              <input id="adm-email" type="email" dir="ltr" required placeholder="admin@yadino.ir" class="w-full px-4 py-3 rounded-xl border text-sm" />
-              <input id="adm-pass" type="password" dir="ltr" required placeholder="رمز عبور" class="w-full px-4 py-3 rounded-xl border text-sm" />
-              <button type="submit" class="w-full py-3.5 rounded-xl btn-primary font-extrabold text-sm">ورود</button>
+              <input id="adm-id" type="text" dir="ltr" required autocomplete="username" placeholder="شناسه مدیر" class="w-full px-4 py-3 rounded-xl border text-sm" />
+              <input id="adm-code" type="password" dir="ltr" required autocomplete="current-password" placeholder="کد ورود مدیر" class="w-full px-4 py-3 rounded-xl border text-sm" />
+              <button id="admin-login-submit" type="submit" class="w-full py-3.5 rounded-xl btn-primary font-extrabold text-sm">ورود</button>
             </form>
           </div>
         </section>
@@ -916,25 +917,52 @@
 
     async function handleAdminLogin(e) {
       e.preventDefault();
-      const email = document.getElementById('adm-email').value.trim();
-      const password = document.getElementById('adm-pass').value;
-      if (!supabaseClient) {
-        return showToast('سرویس احراز هویت Supabase در دسترس نیست. ورود مدیر لغو شد.', 'error');
+      const id = document.getElementById('adm-id').value.trim();
+      const code = document.getElementById('adm-code').value;
+      const button = document.getElementById('admin-login-submit');
+      if (!supabaseClient) return showToast('اتصال Supabase در دسترس نیست.', 'error');
+      button.disabled = true;
+      button.textContent = 'در حال بررسی...';
+      try {
+        const { data, error } = await supabaseClient.functions.invoke('admin-login-v2', {
+          body: { id, code }
+        });
+        if (error || !data || data.success !== true || typeof data.token !== 'string') {
+          throw new Error('شناسه یا کد ورود مدیر اشتباه است.');
+        }
+        state.adminSession = { token: data.token, expiresAt: Date.now() + Number(data.expiresIn || 900) * 1000, role: 'admin' };
+        const check = await callAdminApi('overview');
+        if (check.error) {
+          showToast('ورود تأیید شد؛ اما API مدیریت هنوز نیاز به تنظیم یا انتشار دارد.', 'warning');
+        } else {
+          state.adminOverview = check.data?.counts || null;
+          showToast('ورود مدیر و ارتباط API با موفقیت تأیید شد.', 'success');
+        }
+        navigate('admin');
+      } catch (err) {
+        state.adminSession = null;
+        showToast(err.message || 'ورود مدیر انجام نشد.', 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'ورود';
       }
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error || !data || !data.user) {
-        return showToast('ایمیل یا رمز عبور مدیر اشتباه است.', 'error');
+    }
+
+    async function callAdminApi(action, payload = {}) {
+      if (!state.adminSession?.token || Date.now() >= state.adminSession.expiresAt) {
+        state.adminSession = null;
+        return { error: new Error('نشست مدیر منقضی شده است.') };
       }
-      state.adminSession = { email: data.user.email, role: 'admin' };
-      showToast('ورود مدیر با موفقیت انجام شد.', 'success');
-      navigate('admin');
+      const { data, error } = await supabaseClient.functions.invoke('admin-api', {
+        body: { action, ...payload },
+        headers: { 'x-yadino-admin-session': state.adminSession.token }
+      });
+      return { data, error };
     }
 
     async function logoutAdmin() {
-      if (supabaseClient) {
-        try { await supabaseClient.auth.signOut(); } catch (_) {}
-      }
       state.adminSession = null;
+      state.adminOverview = null;
       navigate('home');
     }
 
