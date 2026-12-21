@@ -608,8 +608,8 @@
         '<select id="stu-exam-select" required class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">' +
         (availableExams.length === 0 ? '<option value="">در حال حاضر آزمونی در بازه مجاز نیست</option>' : availableExams.map(e => '<option value="' + e.id + '" ' + (state.selectedExamId === e.id ? 'selected' : '') + '>' + e.title + '</option>').join('')) +
         '</select><input id="stu-fullname" type="text" required minlength="2" maxlength="180" placeholder="نام و نام خانوادگی" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" />' +
-        '<p class="text-xs text-slate-400">کد پس از صدور فقط یک‌بار برای شروع همین آزمون قابل استفاده است. آن را یادداشت کنید.</p>' +
-        '<button type="submit" ' + (availableExams.length === 0 ? 'disabled' : '') + ' class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-sm disabled:opacity-50">ادامه و ورود به آزمون</button></form></div></section>';
+        '<p class="text-xs text-slate-400">کد ورود به‌صورت خودکار و مخفی ساخته می‌شود و فقط برای همین آزمون است. هر دانش‌آموز برای هر آزمون فقط یک بار می‌تواند شرکت کند.</p>' +
+        '<button id="student-start-btn" type="submit" ' + (availableExams.length === 0 ? 'disabled' : '') + ' class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-sm disabled:opacity-50">ورود و شروع آزمون</button></form></div></section>';
     }
 
     async function handleStudentLogin(e) {
@@ -619,9 +619,12 @@
       if (!exam || !isExamAccessible(exam)) return showToast('این آزمون اکنون در دسترس نیست.', 'error');
       const fullName = document.getElementById('stu-fullname').value.trim().replace(/\s+/g,' ');
       if (fullName.length < 2) return showToast('نام و نام خانوادگی را کامل وارد کنید.', 'error');
+      state.selectedExamId = examId;
       state.studentSession = { fullName, examId, pendingCode: null, attemptId: null, token: null };
       saveState();
-      navigate('exam-details', { examId });
+      const button = document.getElementById('student-start-btn');
+      if (button) { button.disabled = true; button.textContent = 'در حال ساخت کد و ورود به آزمون...'; }
+      await startExamAttempt(examId);
     }
     function renderStudentDashboard() {
       if (!state.studentSession) return renderStudentLogin();
@@ -724,7 +727,8 @@
         navigate('exam-live');
       } catch (err) {
         state.studentSession = null;
-        showToast(err.message === 'ATTEMPT_LIMIT_REACHED' ? 'تعداد دفعات مجاز شما تمام شده است.' :
+        showToast(err.message === 'ALREADY_ATTEMPTED' ? 'شما قبلاً در این آزمون شرکت کرده‌اید و امکان شرکت دوباره وجود ندارد.' :
+          err.message === 'ATTEMPT_LIMIT_REACHED' ? 'تعداد دفعات مجاز شما تمام شده است.' :
           err.message === 'INVALID_OR_USED_CODE' ? 'کد ورود معتبر نبود؛ دوباره تلاش کنید.' :
           err.message === 'EXAM_CLOSED' ? 'مهلت آزمون پایان یافته است.' :
           err.message === 'NO_QUESTIONS' ? 'برای این آزمون هنوز سؤالی ثبت نشده است.' :
