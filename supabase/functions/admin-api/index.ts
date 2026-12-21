@@ -110,19 +110,27 @@ Deno.serve(async (req: Request) => {
         if (!r.ok) throw new Error("DATABASE_QUERY_FAILED");
         return await r.json();
       };
-      const [participants, exams, certificates] = await Promise.all([
+      const [participants, exams, certificates, violations] = await Promise.all([
         fetchRows("yadino_participants", `id=in.(${participantIds.join(",")})`, "id,full_name"),
         fetchRows("exams", `id=in.(${examIds.join(",")})`, "id,title,course_name"),
         fetchRows("yadino_issued_certificates", `attempt_id=in.(${attemptIds.join(",")})`, "id,attempt_id,certificate_number,status,public_token,issued_at"),
+        fetchRows("yadino_student_violations", `attempt_id=in.(${attemptIds.join(",")})`, "attempt_id,violation_type,penalty_seconds,created_at"),
       ]);
       const pMap = new Map(participants.map((x: any) => [x.id, x]));
       const eMap = new Map(exams.map((x: any) => [x.id, x]));
       const cMap = new Map(certificates.map((x: any) => [x.attempt_id, x]));
+      const vMap = new Map<string, any[]>();
+      for (const item of violations) {
+        const list = vMap.get(item.attempt_id) || [];
+        list.push(item);
+        vMap.set(item.attempt_id, list);
+      }
       return json({ success: true, results: attempts.map((x: any) => ({
         ...x, student_name: pMap.get(x.participant_id)?.full_name || "—",
         exam_title: eMap.get(x.exam_id)?.title || "—",
         course_name: eMap.get(x.exam_id)?.course_name || eMap.get(x.exam_id)?.title || "—",
         certificate: cMap.get(x.id) || null,
+        violations: vMap.get(x.id) || [],
       })) });
     }
     if (body.action === "revoke_certificate") {
