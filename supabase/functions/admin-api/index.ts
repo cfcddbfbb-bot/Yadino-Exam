@@ -94,11 +94,47 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "list_exams") {
       const response = await fetch(
-        `${supabaseUrl}/rest/v1/exams?select=id,title,description,pass_score,max_attempts,starts_at,ends_at,is_active,created_at&order=created_at.desc`,
+        `${supabaseUrl}/rest/v1/exams?select=id,title,description,course_name,duration_minutes,pass_score,max_attempts,starts_at,ends_at,is_active,archived_at,created_at&order=created_at.desc`,
         { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
       );
       if (!response.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
       return json({ success: true, exams: await response.json() });
+    }
+    if (body.action === "create_exam") {
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const courseName = typeof body.course_name === "string" ? body.course_name.trim() : "";
+      const description = typeof body.description === "string" ? body.description.trim() : "";
+      const duration = Number(body.duration_minutes);
+      const passScore = Number(body.pass_score);
+      const maxAttempts = Number(body.max_attempts);
+      const startsAt = typeof body.starts_at === "string" ? body.starts_at : "";
+      const endsAt = typeof body.ends_at === "string" ? body.ends_at : "";
+      const startMs = Date.parse(startsAt), endMs = Date.parse(endsAt);
+      if (!title || title.length > 180 || !courseName || courseName.length > 180
+        || description.length > 2000 || !Number.isInteger(duration) || duration < 1 || duration > 600
+        || !Number.isInteger(passScore) || passScore < 1 || passScore > 100
+        || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20
+        || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+        return json({ error: "INVALID_EXAM_DATA" }, 400);
+      }
+      const response = await fetch(`${supabaseUrl}/rest/v1/exams`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({
+          title, course_name: courseName, description, duration_minutes: duration,
+          pass_score: passScore, max_attempts: maxAttempts,
+          starts_at: new Date(startMs).toISOString(), ends_at: new Date(endMs).toISOString(),
+          is_active: true,
+        }),
+      });
+      if (!response.ok) return json({ error: "DATABASE_WRITE_FAILED" }, 502);
+      const rows = await response.json();
+      return json({ success: true, exam: rows[0] ?? null }, 201);
     }
     return json({ error: "ACTION_NOT_IMPLEMENTED" }, 501);
   } catch {
