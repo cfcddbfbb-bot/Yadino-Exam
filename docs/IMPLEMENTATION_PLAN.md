@@ -44,6 +44,7 @@ No production deployment until the identity/FK migration, function grants, RLS p
 - `student-api` v5 uses `yadino_start_attempt` and `yadino_submit_attempt` database RPCs. Code consumption, attempt/session creation, scoring, answer storage, and certificate issuance are transactional.
 - Student answers may be partial; unanswered questions count as incorrect. The browser timer closes at the configured deadline; the submit RPC allows a 15-second transport grace for the final request.
 - A database trigger locks the question set after the first attempt begins, preventing later insert/update/delete operations from changing scoring.
+- Anti-cheat events (visibility change, blur, page hide) are submitted through the student session API, stored idempotently in `yadino_student_violations`, and update server-side violation/penalty totals. Penalties affect the server-enforced deadline and events are rejected after expiry.
 - Certificate lookup accepts either the public UUID token or the human-readable certificate number.
 - `admin-api` v11 includes exam creation/list/archive, access-code generation, question management, result listing, and certificate revocation. Admin gateway JWT verification remains enabled and each action also checks the HMAC session.
 - The admin UI and student API source pass a JavaScript syntax check; SQL transaction tests passed for normal submission and partial/empty submission, and the question-set lock was verified.
