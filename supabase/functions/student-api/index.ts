@@ -47,6 +47,19 @@ Deno.serve(async req => {
     return json({error:"ATTEMPT_START_FAILED"},502);
    return json({success:true,token:rawToken,attempt_id:data.attempt_id,exam:data.exam,questions:data.questions},201);
   }
+  if(body.action==="record_violation") {
+   const token=typeof body.token==="string"?body.token:"",attemptId=body.attempt_id;
+   const eventType=typeof body.event_type==="string"?body.event_type:"";
+   const eventId=typeof body.client_event_id==="string"?body.client_event_id:"";
+   if(token.length<20||token.length>200||!validId(attemptId)||!["visibilitychange","blur","pagehide"].includes(eventType)||eventId.length<8||eventId.length>200)
+    return json({error:"INVALID_VIOLATION"},400);
+   const r=await rest("rpc/yadino_record_violation",{method:"POST",body:JSON.stringify({
+    p_attempt_id:attemptId,p_token_hash:await hash(token),p_violation_type:eventType,p_client_event_id:eventId
+   })});
+   const data=await r.json().catch(()=>({}));
+   if(!r.ok)return json({error:String(data.message||"VIOLATION_RECORD_FAILED").includes("SESSION_EXPIRED")?"SESSION_EXPIRED":"VIOLATION_RECORD_FAILED"},r.status===401?401:409);
+   return json(data);
+  }
   if(body.action==="submit") {
    const token=typeof body.token==="string"?body.token:"", attemptId=body.attempt_id;
    if(token.length<20||token.length>200||!validId(attemptId)||!Array.isArray(body.answers)||body.answers.length>500)
