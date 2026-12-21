@@ -146,7 +146,7 @@
         <button onclick="navigate('verify')" class="px-3.5 py-2 rounded-xl text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">
           <i class="fa-solid fa-qrcode ml-1.5"></i>استعلام گواهی
         </button>
-        <button onclick="navigate('student-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-emerald shadow-sm">
+        <button onclick="navigate(state.studentAccount ? 'student-dashboard' : 'student-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-emerald shadow-sm">
           <i class="fa-solid fa-user-graduate ml-1.5"></i>ورود دانش‌آموزان
         </button>
         <button onclick="navigate('admin-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-primary shadow-sm">
@@ -609,8 +609,8 @@
         '<h2 class="text-2xl font-black mt-3">' + (isRegister ? 'ساخت حساب دانش‌آموزی' : 'ورود به حساب دانش‌آموزی') + '</h2>' +
         '<p class="text-sm text-slate-500 mt-2">سوابق آزمون و گواهی‌ها در حساب شخصی شما نگهداری می‌شود.</p></div>' +
         '<div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">' +
-        '<button type="button" onclick="studentAuthMode=\\'login\\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (!isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ورود</button>' +
-        '<button type="button" onclick="studentAuthMode=\\'register\\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
+        '<button type="button" onclick="studentAuthMode=\'login\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (!isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ورود</button>' +
+        '<button type="button" onclick="studentAuthMode=\'register\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
         '<form onsubmit="handleStudentAccountAuth(event)" class="space-y-4">' +
         '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="8" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="حداقل ۸ نویسه" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
@@ -620,7 +620,7 @@
 
     async function handleStudentAccountAuth(e) {
       e.preventDefault();
-      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\\s+/g, ' ');
+      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\s+/g, ' ');
       const password = document.getElementById('stu-password').value;
       const button = document.getElementById('student-auth-submit');
       if (fullName.length < 2 || password.length < 8) return showToast('نام کامل و رمز عبور حداقل ۸ نویسه‌ای را وارد کنید.', 'error');
@@ -703,13 +703,13 @@
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
-        '<button onclick="printCertificateById(\\'' + cert.id + '\\')" class="mt-2 px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button></div></div>'
+        '<button onclick="printCertificateById(\'' + cert.id + '\')" class="mt-2 px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
         const att = myAttempts.find(a => a.examId === exam.id);
         return '<div class="border rounded-xl p-4"><div class="font-extrabold mb-2">' + escapeHtml(exam.title) + '</div>' +
           (att ? '<div class="text-xs text-emerald-700 mb-2">سابقه شرکت در این آزمون ثبت شده است.</div>' : '') +
-          '<button onclick="startExamAttempt(\\'' + exam.id + '\\')" ' + (att ? 'disabled' : '') +
+          '<button onclick="startExamAttempt(\'' + exam.id + '\')" ' + (att ? 'disabled' : '') +
           ' class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm disabled:opacity-40">' + (att ? 'قبلاً شرکت کرده‌اید' : 'ورود به آزمون') + '</button></div>';
       }).join('') || '<p class="text-sm text-slate-400">آزمون فعالی در دسترس نیست.</p>';
       return '<section class="max-w-7xl mx-auto px-4 py-8 space-y-7">' +
@@ -728,8 +728,8 @@
 
 
     function mountStudentQRs() {
-      if (!state.studentSession) return;
-      state.certificates.filter(c => c.studentName === state.studentSession.fullName).forEach(cert => {
+      if (!state.studentAccount) return;
+      state.certificates.filter(c => c.studentName === state.studentAccount.full_name).forEach(cert => {
         const box = document.getElementById(`stu-qr-${cert.id}`);
         if (box && window.QRCode) {
           box.innerHTML = '';
@@ -752,7 +752,7 @@
             </div>
             <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${exam.rules}</div>
             ${accessible
-              ? `<button onclick="navigate('student-login', {examId:'${exam.id}'})" class="w-full py-4 rounded-2xl btn-emerald font-black">رفتن به صفحه ورود دانش‌آموز</button>`
+              ? `<button onclick="${state.studentAccount ? `startExamAttempt('${exam.id}')` : `navigate('student-login', {examId:'${exam.id}'})`}" class="w-full py-4 rounded-2xl btn-emerald font-black">رفتن به صفحه ورود دانش‌آموز</button>`
               : `<div class="w-full py-4 rounded-2xl bg-rose-50 text-rose-700 font-bold text-center">این آزمون خارج از بازه زمانی مجاز است و امکان شروع ندارد.</div>`}
           </div>
         </section>
@@ -859,6 +859,7 @@
           });
         }
         state.activeAttempt=null;
+        state.studentDashboardData={attempts:state.attempts,certificates:state.certificates};
         if(state.studentSession) state.studentSession.token=null;
         try { sessionStorage.removeItem('yadino_exam_recovery'); } catch {}
         saveState();
