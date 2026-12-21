@@ -214,6 +214,27 @@ Deno.serve(async (req: Request) => {
       if (!response.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
       return json({ success: true, questions: await response.json() });
     }
+    if (body.action === "delete_question") {
+      const questionId = typeof body.question_id === "string" ? body.question_id : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(questionId))
+        return json({ error: "INVALID_QUESTION_ID" }, 400);
+      const lookup = await fetch(`${supabaseUrl}/rest/v1/questions?id=eq.${encodeURIComponent(questionId)}&select=id,exam_id`, {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+      });
+      if (!lookup.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
+      const found = await lookup.json();
+      if (!found.length) return json({ error: "QUESTION_NOT_FOUND" }, 404);
+      const attempts = await fetch(`${supabaseUrl}/rest/v1/yadino_student_attempts?exam_id=eq.${found[0].exam_id}&select=id&limit=1`, {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+      });
+      if (!attempts.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
+      if ((await attempts.json()).length) return json({ error: "QUESTION_LOCKED_BY_ATTEMPTS" }, 409);
+      const removed = await fetch(`${supabaseUrl}/rest/v1/questions?id=eq.${encodeURIComponent(questionId)}`, {
+        method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+      });
+      if (!removed.ok) return json({ error: "DATABASE_DELETE_FAILED" }, 502);
+      return json({ success: true });
+    }
     if (body.action === "create_question") {
       const examId = typeof body.exam_id === "string" ? body.exam_id : "";
       const questionText = typeof body.question_text === "string" ? body.question_text.trim() : "";
