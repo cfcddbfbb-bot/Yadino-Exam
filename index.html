@@ -288,6 +288,7 @@
     const now = Date.now();
     const defaultState = {
       dbConnected: false,
+      adminResults: [],
       currentView: 'home',
       activeHomeTab: 'active',
       studentSession: null,
@@ -921,7 +922,7 @@
 
     function renderAdminPanel() {
       if (!state.adminSession) return renderAdminLogin();
-      const tabs = ['dashboard','exams','questions','codes','designer'];
+      const tabs = ['dashboard','exams','questions','codes','results','designer'];
       return `
         <section class="max-w-7xl mx-auto px-4 py-6">
           <div class="flex justify-between items-center mb-5">
@@ -929,11 +930,41 @@
             <button onclick="logoutAdmin()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">خروج</button>
           </div>
           <div class="flex flex-wrap gap-2 mb-6">
-            ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render();" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${t}</button>`).join('')}
+            ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render(); ${t==='results'?'loadAdminResults()':''}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای ورود',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
           </div>
-          ${state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm">آزمون‌ها: ${state.adminOverview?.exams ?? '—'} | تلاش‌ها: ${state.adminOverview?.attempts ?? '—'} | تخلفات: ${state.adminOverview?.exam_violations ?? '—'} | گواهی‌ها: ${state.adminOverview?.certificates ?? '—'} <button onclick="refreshAdminOverview()" class="mr-3 underline text-brand-700">به‌روزرسانی</button></div>`}
+          ${state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'results' ? renderAdminResults() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm space-y-3"><div>آزمون‌ها: ${state.adminOverview?.exams ?? '—'} | تلاش‌ها: ${state.adminOverview?.yadino_student_attempts ?? '—'} | تخلفات قدیمی: ${state.adminOverview?.exam_violations ?? '—'} | گواهی‌ها: ${state.adminOverview?.yadino_issued_certificates ?? '—'}</div><button onclick="refreshAdminOverview()" class="underline text-brand-700">به‌روزرسانی آمار</button></div>`}
         </section>
       `;
+    }
+
+    function renderAdminResults() {
+      return `<div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-black">نتایج آزمون‌ها و وضعیت گواهی‌ها</h3><button onclick="loadAdminResults()" class="px-3 py-2 rounded-lg btn-primary text-xs">به‌روزرسانی</button></div>
+        <div id="admin-results-list" class="space-y-3 text-sm">${state.adminResults?.length ? state.adminResults.map(renderAdminResultRow).join('') : 'برای دریافت نتایج، روی به‌روزرسانی بزنید.'}</div>
+      </div>`;
+    }
+
+    function renderAdminResultRow(row) {
+      const cert = row.certificate;
+      return `<article class="border rounded-xl p-4 space-y-1">
+        <div class="font-extrabold">${escapeHtml(row.student_name)} — ${escapeHtml(row.exam_title)}</div>
+        <div class="text-xs text-slate-600">وضعیت: ${row.status==='submitted'?'ارسال‌شده':row.status==='in_progress'?'در حال آزمون':escapeHtml(row.status)} | نمره: ${row.score==null?'—':row.score+'%'} | ${row.passed?'قبول':'قبول نشده'}</div>
+        <div class="text-xs text-slate-500">تاریخ شروع: ${formatFaDate(row.started_at)} | تخلفات ثبت‌شده: ${row.violation_count||0}</div>
+        ${cert ? `<div class="text-xs font-mono">گواهی: ${escapeHtml(cert.certificate_number)} — ${cert.status==='valid'?'معتبر':'باطل‌شده'}</div>` : '<div class="text-xs text-slate-500">گواهی صادر نشده است.</div>'}
+      </article>`;
+    }
+
+    async function loadAdminResults() {
+      const box=document.getElementById('admin-results-list');
+      if(box) box.textContent='در حال دریافت نتایج از سرور...';
+      const result=await callAdminApi('list_results');
+      if(result.error||!result.data?.success) {
+        if(box) box.textContent='دریافت نتایج ناموفق بود.';
+        return showToast('دریافت نتایج از سرور ناموفق بود.','error');
+      }
+      state.adminResults=result.data.results||[];
+      const target=document.getElementById('admin-results-list');
+      if(target) target.innerHTML=state.adminResults.length?state.adminResults.map(renderAdminResultRow).join(''):'هنوز نتیجه‌ای ثبت نشده است.';
     }
 
     function renderAdminExams() {
