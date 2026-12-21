@@ -1072,14 +1072,24 @@
       e.preventDefault();
       const examId = document.getElementById('gen-exam').value;
       const count = Number(document.getElementById('gen-count').value);
+      if (!examId || !Number.isInteger(count) || count < 1 || count > 100)
+        return showToast('تعداد یا آزمون انتخاب‌شده معتبر نیست.', 'error');
+      const codes = [];
       lastGeneratedRawCodes = [];
       for (let i = 0; i < count; i++) {
         const raw = generateSecureCode('YDN');
         const hash = await sha256Hex(raw);
+        codes.push({ hash, prefix: raw.slice(0, 8) });
         lastGeneratedRawCodes.push({ raw, examId });
-        state.accessCodes.unshift({ id: 'code-' + Date.now() + '-' + i, examId, codeHash: hash, maskedPreview: `${raw.slice(0,4)}••••${raw.slice(-4)}`, status: 'unused' });
       }
-      saveState(); showToast(`${count} کد تولید شد.`, 'success'); render();
+      const result = await callAdminApi('create_access_codes', { exam_id: examId, codes });
+      if (result.error || !result.data?.success || result.data.created !== count) {
+        lastGeneratedRawCodes = [];
+        showToast('ذخیره کدها در سرور انجام نشد.', 'error');
+        return;
+      }
+      showToast(`${count} کد در سرور ساخته شد. کدها را اکنون ذخیره یا دانلود کن؛ بعداً قابل بازیابی نیستند.`, 'success');
+      render();
     }
 
     let selectedDesignerEl = 'studentName';
