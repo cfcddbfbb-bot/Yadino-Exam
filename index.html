@@ -590,7 +590,7 @@
                       <div>پایان: ${formatFaDate(exam.endsAt)}</div>
                     </div>
                   </div>
-                  <button onclick="navigate('exam-details', {examId:'${exam.id}'})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">مشاهده و ورود</button>
+                  <button onclick="navigate('student-login', {examId:'${exam.id}'})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
                 </div>
               `).join('')}
             </div>
@@ -691,7 +691,7 @@
             </div>
             <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${exam.rules}</div>
             ${accessible
-              ? `<button onclick="startExamAttempt('${exam.id}')" class="w-full py-4 rounded-2xl btn-emerald font-black">ورود به آزمون</button>`
+              ? `<button onclick="navigate('student-login', {examId:'${exam.id}'})" class="w-full py-4 rounded-2xl btn-emerald font-black">رفتن به صفحه ورود دانش‌آموز</button>`
               : `<div class="w-full py-4 rounded-2xl bg-rose-50 text-rose-700 font-bold text-center">این آزمون خارج از بازه زمانی مجاز است و امکان شروع ندارد.</div>`}
           </div>
         </section>
