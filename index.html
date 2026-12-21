@@ -380,7 +380,7 @@
       const nowMs = Date.now();
       const s = exam.startsAt ? new Date(exam.startsAt).getTime() : 0;
       const e = exam.endsAt ? new Date(exam.endsAt).getTime() : Infinity;
-      if (!exam.isActive || nowMs > e) return 'finished';
+      if (!exam.isActive || nowMs >= e) return 'finished';
       if (nowMs < s) return 'upcoming';
       return 'active';
     }
@@ -390,7 +390,7 @@
       const nowMs = Date.now();
       const s = exam.startsAt ? new Date(exam.startsAt).getTime() : 0;
       const e = exam.endsAt ? new Date(exam.endsAt).getTime() : Infinity;
-      return nowMs >= s && nowMs <= e;
+      return nowMs >= s && nowMs < e;
     }
 
     function detachAntiCheatListeners() {
@@ -948,9 +948,18 @@
     function renderAdminExams() {
       const defaultStart = toLocalInput(new Date(Date.now() + 3600 * 1000));
       const defaultEnd = toLocalInput(new Date(Date.now() + 13 * 3600 * 1000));
+      const adminTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'منطقه زمانی دستگاه';
+      setTimeout(() => {
+        const label = document.getElementById('exam-timezone-label');
+        if (label) label.textContent = adminTimeZone;
+      }, 0);
       return `
         <div class="space-y-6">
           <form onsubmit="adminCreateExam(event)" class="glass-card rounded-2xl p-6 grid md:grid-cols-2 gap-4">
+            <div class="md:col-span-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-6 text-sky-900">
+              <strong>زمان‌بندی آزمون:</strong> تاریخ و ساعت شروع و پایان بر اساس منطقه زمانی همین دستگاه مدیر ثبت می‌شود
+              (<span id="exam-timezone-label"></span>). زمان پایان دقیقاً مرز بسته‌شدن آزمون است؛ در همان لحظه شروع آزمون جدید مجاز نیست.
+            </div>
             <input id="ex-title" type="text" maxlength="180" required placeholder="عنوان آزمون" class="px-3 py-2.5 rounded-xl border text-sm" />
             <input id="ex-course" type="text" maxlength="180" required placeholder="نام دوره" class="px-3 py-2.5 rounded-xl border text-sm" />
             <label class="text-xs font-bold text-slate-600">شروع دسترسی
