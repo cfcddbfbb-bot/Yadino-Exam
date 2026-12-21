@@ -602,14 +602,14 @@
     function renderStudentLogin() {
       const availableExams = state.exams.filter(e => isExamAccessible(e));
       return '<section class="max-w-lg mx-auto px-4 py-12"><div class="glass-card rounded-3xl p-8">' +
-        '<h2 class="text-2xl font-black text-slate-900 text-center mb-3">دریافت کد اختصاصی دانش‌آموز</h2>' +
-        '<p class="text-sm text-slate-500 text-center mb-6">نام خود را وارد کنید؛ سامانه به‌صورت خودکار کد اختصاصی شما را صادر می‌کند.</p>' +
+        '<h2 class="text-2xl font-black text-slate-900 text-center mb-3">ورود دانش‌آموز به آزمون</h2>' +
+        '<p class="text-sm text-slate-500 text-center mb-6">نام و نام خانوادگی خود را وارد کنید تا هنگام ورود به آزمون، کد اختصاصی به‌صورت خودکار ساخته شود.</p>' +
         '<form onsubmit="handleStudentLogin(event)" class="space-y-4">' +
         '<select id="stu-exam-select" required class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">' +
         (availableExams.length === 0 ? '<option value="">در حال حاضر آزمونی در بازه مجاز نیست</option>' : availableExams.map(e => '<option value="' + e.id + '" ' + (state.selectedExamId === e.id ? 'selected' : '') + '>' + e.title + '</option>').join('')) +
         '</select><input id="stu-fullname" type="text" required minlength="2" maxlength="180" placeholder="نام و نام خانوادگی" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" />' +
         '<p class="text-xs text-slate-400">کد پس از صدور فقط یک‌بار برای شروع همین آزمون قابل استفاده است. آن را یادداشت کنید.</p>' +
-        '<button type="submit" ' + (availableExams.length === 0 ? 'disabled' : '') + ' class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-sm disabled:opacity-50">صدور کد اختصاصی و ادامه</button></form></div></section>';
+        '<button type="submit" ' + (availableExams.length === 0 ? 'disabled' : '') + ' class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-sm disabled:opacity-50">ادامه و ورود به آزمون</button></form></div></section>';
     }
 
     async function handleStudentLogin(e) {
@@ -619,19 +619,9 @@
       if (!exam || !isExamAccessible(exam)) return showToast('این آزمون اکنون در دسترس نیست.', 'error');
       const fullName = document.getElementById('stu-fullname').value.trim().replace(/\s+/g,' ');
       if (fullName.length < 2) return showToast('نام و نام خانوادگی را کامل وارد کنید.', 'error');
-      const submit = e.submitter;
-      if (submit) { submit.disabled = true; submit.textContent = 'در حال صدور کد...'; }
-      try {
-        const issued = await studentApi('issue_code', { exam_id: examId, full_name: fullName });
-        if (!issued || !issued.success || !issued.code) throw new Error('CODE_ISSUE_FAILED');
-        state.studentSession = { fullName, examId, pendingCode: issued.code, attemptId: null, token: null };
-        saveState();
-        showToast('کد اختصاصی شما صادر شد؛ آن را یادداشت کنید.', 'success');
-        navigate('exam-details', { examId });
-      } catch (err) {
-        showToast(err.message === 'EXAM_CLOSED' ? 'مهلت این آزمون پایان یافته است.' : err.message === 'INVALID_INPUT' ? 'نام واردشده معتبر نیست.' : 'صدور کد از سرور انجام نشد: ' + err.message, 'error');
-        if (submit) { submit.disabled = false; submit.textContent = 'صدور کد اختصاصی و ادامه'; }
-      }
+      state.studentSession = { fullName, examId, pendingCode: null, attemptId: null, token: null };
+      saveState();
+      navigate('exam-details', { examId });
     }
     function renderStudentDashboard() {
       if (!state.studentSession) return renderStudentLogin();
@@ -687,7 +677,6 @@
     function renderExamDetails() {
       const exam = state.exams.find(e => e.id === state.selectedExamId) || state.exams[0];
       const accessible = isExamAccessible(exam);
-      const issuedCode = state.studentSession?.examId === exam?.id ? state.studentSession.pendingCode : null;
       return `
         <section class="max-w-3xl mx-auto px-4 py-10">
           <div class="glass-card rounded-3xl p-8 space-y-5">
@@ -698,9 +687,8 @@
               <div>پایان: <strong>${formatFaDate(exam.endsAt)}</strong></div>
             </div>
             <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${exam.rules}</div>
-            ${issuedCode ? '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center space-y-2"><div class="text-xs font-bold text-emerald-800">کد اختصاصی صادرشده برای شما</div><div dir="ltr" class="font-mono text-xl font-black tracking-wider text-emerald-900">' + issuedCode + '</div><div class="text-xs text-emerald-800">کد را یادداشت کنید؛ پس از شروع آزمون یک‌بارمصرف خواهد شد.</div></div>' : '<div class="text-xs text-slate-500">برای دریافت کد اختصاصی، ابتدا نام خود را ثبت کنید.</div>'}
             ${accessible
-              ? `<button onclick="startExamAttempt('${exam.id}')" class="w-full py-4 rounded-2xl btn-emerald font-black">شروع رسمی آزمون</button>`
+              ? `<button onclick="startExamAttempt('${exam.id}')" class="w-full py-4 rounded-2xl btn-emerald font-black">ورود به آزمون</button>`
               : `<div class="w-full py-4 rounded-2xl bg-rose-50 text-rose-700 font-bold text-center">این آزمون خارج از بازه زمانی مجاز است و امکان شروع ندارد.</div>`}
           </div>
         </section>
@@ -708,13 +696,15 @@
     }
 
     async function startExamAttempt(examId) {
-      if (!state.studentSession || state.studentSession.examId !== examId || !state.studentSession.pendingCode)
+      if (!state.studentSession || state.studentSession.examId !== examId || !state.studentSession.fullName)
         return navigate('student-login', { examId });
       const exam = state.exams.find(e => e.id === examId);
       if (!exam || !isExamAccessible(exam)) return showToast('مهلت این آزمون شروع نشده یا پایان یافته است.', 'error');
       try {
+        const issued = await studentApi('issue_code', { exam_id: examId, full_name: state.studentSession.fullName });
+        if (!issued || !issued.success || !issued.code) throw new Error('CODE_ISSUE_FAILED');
         const result = await studentApi('start', {
-          exam_id: examId, full_name: state.studentSession.fullName, code: state.studentSession.pendingCode
+          exam_id: examId, full_name: state.studentSession.fullName, code: issued.code
         });
         state.studentSession.pendingCode = null;
         state.studentSession.attemptId = result.attempt_id;
@@ -735,14 +725,13 @@
       } catch (err) {
         state.studentSession = null;
         showToast(err.message === 'ATTEMPT_LIMIT_REACHED' ? 'تعداد دفعات مجاز شما تمام شده است.' :
-          err.message === 'INVALID_OR_USED_CODE' ? 'کد نامعتبر است یا قبلاً استفاده شده است.' :
-          err.message === 'CODE_ASSIGNED_TO_ANOTHER_STUDENT' ? 'این کد به نام دانش‌آموز دیگری صادر شده است.' :
+          err.message === 'INVALID_OR_USED_CODE' ? 'کد ورود معتبر نبود؛ دوباره تلاش کنید.' :
           err.message === 'EXAM_CLOSED' ? 'مهلت آزمون پایان یافته است.' :
+          err.message === 'NO_QUESTIONS' ? 'برای این آزمون هنوز سؤالی ثبت نشده است.' :
           'شروع آزمون از سرور انجام نشد: ' + err.message, 'error');
         navigate('student-login', { examId });
       }
     }
-
     function renderLiveExam() {
       const att = state.activeAttempt;
       const exam = state.exams.find(e => e.id === att.examId);
