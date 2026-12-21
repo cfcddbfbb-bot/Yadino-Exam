@@ -43,12 +43,13 @@
 - Certificate lookup accepts either the public UUID token or the human-readable certificate number.
 - `admin-api` v12 is deployed. It includes exam creation/list/archive, access-code generation, question management, result listing, violation details, and certificate revocation. Gateway JWT verification remains enabled and each action also checks the HMAC session.
 - SQL transaction tests passed for partial/empty submissions, question-set locking, violation idempotency, penalty application, and deadline rejection.
-- The admin login rate-limit table and RPC exist with service-role-only access. A rollback-only test confirmed that the sixth request for the same valid 64-character IP hash is denied with a 900-second retry window. **This RPC is not yet wired into or deployed with `admin-login-v2`; therefore login rate limiting is still a release blocker.**
+- The admin login rate-limit table and RPC are service-role-only. A rollback-only test confirmed that the sixth request for the same valid 64-character IP hash is denied with a 900-second retry window.
+- `admin-login-v2` v8 is now deployed with the rate-limit RPC wired before credential verification. It hashes the Cloudflare client IP with the server session secret; the endpoint fails closed with HTTP 503 if rate limiting is unavailable and returns HTTP 429 plus Retry-After when blocked. **Live HTTP lockout/recovery behavior has not yet been exercised**, to avoid generating failed-login attempts against the owner's real login route.
 - Frontend JavaScript syntax check passed. No browser end-to-end test has been completed.
 - New student tables have RLS enabled and no direct `anon` table read privileges. Security Advisor INFO findings for RLS-enabled tables without policies are consistent with the service-role-only data path; a project-wide leaked-password-protection warning remains unrelated to the custom student login.
 
 ## Remaining release blockers
-- Wire and deploy durable rate limiting in `admin-login-v2`, then test lockout and recovery behavior. Do not treat the currently unused SQL RPC as active protection.
+- Perform a controlled live test of admin login rate limiting and recovery without risking the owner's access; verify the deployed function logs and expected 429/Retry-After behavior.
 - Run browser-based end-to-end tests for admin login, exam creation, code generation, student login, timed submission, certificate print/QR, verification by both identifiers, and certificate revocation.
 - Confirm the actual hosting URL and ensure the site is deployed from the reviewed branch before merging.
 - Complete a final review of admin audit logging and certificate PDF presentation.
