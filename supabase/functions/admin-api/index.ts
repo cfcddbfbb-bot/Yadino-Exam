@@ -100,6 +100,38 @@ Deno.serve(async (req: Request) => {
       if (!response.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
       return json({ success: true, exams: await response.json() });
     }
+    if (body.action === "create_access_codes") {
+      const examId = typeof body.exam_id === "string" ? body.exam_id : "";
+      const codes = Array.isArray(body.codes) ? body.codes : [];
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(examId)
+        || codes.length < 1 || codes.length > 100) return json({ error: "INVALID_CODE_REQUEST" }, 400);
+      const cleanCodes = codes.map((item: any) => ({
+        code_hash: typeof item?.hash === "string" ? item.hash.toLowerCase() : "",
+        code_prefix: typeof item?.prefix === "string" ? item.prefix.slice(0, 12) : "",
+        status: "unused",
+      }));
+      if (cleanCodes.some((item: any) => !/^[0-9a-f]{64}$/.test(item.code_hash) || !item.code_prefix))
+        return json({ error: "INVALID_CODE_DATA" }, 400);
+      const examResponse = await fetch(
+        `${supabaseUrl}/rest/v1/exams?id=eq.${encodeURIComponent(examId)}&is_active=eq.true&archived_at=is.null&select=id`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
+      );
+      if (!examResponse.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
+      if (!(await examResponse.json()).length) return json({ error: "EXAM_NOT_AVAILABLE" }, 404);
+      const response = await fetch(`${supabaseUrl}/rest/v1/exam_access_codes`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify(cleanCodes.map((item: any) => ({ ...item, exam_id: examId }))),
+      });
+      if (!response.ok) return json({ error: "DATABASE_WRITE_FAILED" }, 502);
+      const rows = await response.json();
+      return json({ success: true, created: rows.length }, 201);
+    }
     if (body.action === "archive_exam") {
       const examId = typeof body.exam_id === "string" ? body.exam_id : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(examId))
