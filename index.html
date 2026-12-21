@@ -338,6 +338,10 @@
     }
 
     let state = loadState();
+    try {
+      const sessionRaw = sessionStorage.getItem('yadino_student_session');
+      if (sessionRaw) state.studentSession = JSON.parse(sessionRaw);
+    } catch { state.studentSession = null; }
 
     function saveState() {
       try {
@@ -348,9 +352,10 @@
           attempts: state.attempts,
           violations: state.violations,
           certificates: state.certificates,
-          certTemplate: state.certTemplate,
-          studentSession: state.studentSession
+          certTemplate: state.certTemplate
         }));
+        if (state.studentSession?.token) sessionStorage.setItem('yadino_student_session', JSON.stringify(state.studentSession));
+        else sessionStorage.removeItem('yadino_student_session');
       } catch (e) { console.warn(e); }
     }
 
