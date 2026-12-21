@@ -617,7 +617,7 @@
       const examId = document.getElementById('stu-exam-select').value;
       const exam = state.exams.find(x => x.id === examId);
       if (!exam || !isExamAccessible(exam)) return showToast('این آزمون اکنون در دسترس نیست.', 'error');
-      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\\s+/g,' ');
+      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\s+/g,' ');
       if (fullName.length < 2) return showToast('نام و نام خانوادگی را کامل وارد کنید.', 'error');
       const submit = e.submitter;
       if (submit) { submit.disabled = true; submit.textContent = 'در حال صدور کد...'; }
