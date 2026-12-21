@@ -869,7 +869,8 @@
       button.textContent = 'در حال بررسی...';
       try {
         const { data, error } = await supabaseClient.functions.invoke('admin-login-v2', {
-          body: { id, code }
+          body: { id, code },
+          headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
         });
         if (error || !data || data.success !== true || typeof data.token !== 'string') {
           throw new Error('شناسه یا کد ورود مدیر اشتباه است.');
@@ -909,7 +910,7 @@
       }
       const { data, error } = await supabaseClient.functions.invoke('admin-api', {
         body: { action, ...payload },
-        headers: { 'x-yadino-admin-session': state.adminSession.token }
+        headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'x-yadino-admin-session': state.adminSession.token }
       });
       return { data, error };
     }
