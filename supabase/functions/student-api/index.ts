@@ -21,6 +21,12 @@ Deno.serve(async req => {
   if(!url||!key) return json({error:"SERVER_CONFIGURATION_ERROR"},500);
   const rest=async(path:string,init:RequestInit={})=>fetch(url+"/rest/v1/"+path,{...init,headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=representation",...(init.headers||{})}});
   const body=await req.json();
+  if(body.action==="list_exams") {
+   const r=await rest("exams?is_active=eq.true&archived_at=is.null&select=id,title,description,course_name,starts_at,ends_at,duration_minutes,max_attempts,pass_score&order=starts_at.asc");
+   const rows=await r.json();if(!r.ok)return json({error:"EXAMS_UNAVAILABLE"},502);
+   const now=Date.now();
+   return json({success:true,exams:rows.filter((x:any)=>now<Date.parse(x.ends_at))});
+  }
   if(body.action==="start") {
    const examId=body.exam_id, name=typeof body.full_name==="string"?body.full_name.trim().replace(/\s+/g," "):"", code=typeof body.code==="string"?body.code.trim().toUpperCase():"";
    if(!validId(examId)||name.length<2||name.length>180||!code||code.length>100) return json({error:"INVALID_INPUT"},400);
