@@ -1037,7 +1037,20 @@
     }
 
     async function purgeExpiredExams() {
-      showToast('حذف فیزیکی آزمون‌ها فعلاً غیرفعال است تا سوابق تلاش‌ها و گواهی‌ها محفوظ بمانند.', 'info');
+      const expired = state.exams.filter(e => e.endsAt && new Date(e.endsAt).getTime() < Date.now() && !e.archivedAt);
+      if (!expired.length) return showToast('آزمون منقضی‌نشده‌ای برای بایگانی وجود ندارد.', 'info');
+      const ok = await showConfirm('بایگانی آزمون‌های منقضی‌شده', `${expired.length} آزمون منقضی‌شده بایگانی شوند؟ سوابق و گواهی‌ها حفظ می‌شوند.`);
+      if (!ok) return;
+      for (const exam of expired) {
+        const result = await callAdminApi('archive_exam', { exam_id: exam.id });
+        if (result.error || !result.data?.success) {
+          showToast('بایگانی یک آزمون ناموفق بود؛ فهرست را دوباره بررسی کنید.', 'error');
+          await loadAdminExams();
+          return;
+        }
+      }
+      showToast('آزمون‌های منقضی‌شده بایگانی شدند؛ سوابق حفظ شده‌اند.', 'success');
+      await loadAdminExams();
     }
 
     let lastGeneratedRawCodes = [];
