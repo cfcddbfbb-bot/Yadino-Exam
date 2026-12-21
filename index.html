@@ -292,6 +292,8 @@
       currentView: 'home',
       activeHomeTab: 'active',
       studentSession: null,
+      studentAccount: null,
+      studentDashboardData: { attempts: [], certificates: [] },
       adminSession: null,
       adminTab: 'dashboard',
       selectedExamId: null,
@@ -338,6 +340,7 @@
     }
 
     let state = loadState();
+    let studentAuthMode = 'login';
     try {
       const sessionRaw = sessionStorage.getItem('yadino_student_session');
       if (sessionRaw) state.studentSession = JSON.parse(sessionRaw);
@@ -600,71 +603,129 @@
     }
 
     function renderStudentLogin() {
-      const availableExams = state.exams.filter(e => isExamAccessible(e));
-      return '<section class="max-w-lg mx-auto px-4 py-12"><div class="glass-card rounded-3xl p-8">' +
-        '<h2 class="text-2xl font-black text-slate-900 text-center mb-3">ورود دانش‌آموز به آزمون</h2>' +
-        '<p class="text-sm text-slate-500 text-center mb-6">نام و نام خانوادگی خود را وارد کنید تا هنگام ورود به آزمون، کد اختصاصی به‌صورت خودکار ساخته شود.</p>' +
-        '<form onsubmit="handleStudentLogin(event)" class="space-y-4">' +
-        '<select id="stu-exam-select" required class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">' +
-        (availableExams.length === 0 ? '<option value="">در حال حاضر آزمونی در بازه مجاز نیست</option>' : availableExams.map(e => '<option value="' + e.id + '" ' + (state.selectedExamId === e.id ? 'selected' : '') + '>' + e.title + '</option>').join('')) +
-        '</select><input id="stu-fullname" type="text" required minlength="2" maxlength="180" placeholder="نام و نام خانوادگی" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" />' +
-        '<p class="text-xs text-slate-400">کد ورود به‌صورت خودکار و مخفی ساخته می‌شود و فقط برای همین آزمون است. هر دانش‌آموز برای هر آزمون فقط یک بار می‌تواند شرکت کند.</p>' +
-        '<button id="student-start-btn" type="submit" ' + (availableExams.length === 0 ? 'disabled' : '') + ' class="w-full py-4 rounded-xl btn-emerald font-extrabold text-base shadow-lg disabled:opacity-50">ساخت کد و شروع آزمون</button></form></div></section>';
+      const isRegister = studentAuthMode === 'register';
+      return '<section class="max-w-lg mx-auto px-4 py-10"><div class="glass-card rounded-3xl p-7 space-y-5">' +
+        '<div class="text-center"><div class="w-14 h-14 mx-auto rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-2xl"><i class="fa-solid fa-user-graduate"></i></div>' +
+        '<h2 class="text-2xl font-black mt-3">' + (isRegister ? 'ساخت حساب دانش‌آموزی' : 'ورود به حساب دانش‌آموزی') + '</h2>' +
+        '<p class="text-sm text-slate-500 mt-2">سوابق آزمون و گواهی‌ها در حساب شخصی شما نگهداری می‌شود.</p></div>' +
+        '<div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">' +
+        '<button type="button" onclick="studentAuthMode=\\'login\\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (!isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ورود</button>' +
+        '<button type="button" onclick="studentAuthMode=\\'register\\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
+        '<form onsubmit="handleStudentAccountAuth(event)" class="space-y-4">' +
+        '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
+        '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="8" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="حداقل ۸ نویسه" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
+        '<p class="text-xs text-slate-500 leading-6">شناسه دانش‌آموزی پس از ثبت‌نام خودکار ساخته می‌شود. رمز را در جای امن نگه دارید؛ بازیابی رمز در این نسخه فعال نیست.</p>' +
+        '<button id="student-auth-submit" type="submit" class="w-full py-3.5 rounded-xl btn-emerald font-extrabold">' + (isRegister ? 'ساخت حساب' : 'ورود به حساب') + '</button></form></div></section>';
     }
 
-    async function handleStudentLogin(e) {
+    async function handleStudentAccountAuth(e) {
       e.preventDefault();
-      const examId = document.getElementById('stu-exam-select').value;
-      const exam = state.exams.find(x => x.id === examId);
-      if (!exam || !isExamAccessible(exam)) return showToast('این آزمون اکنون در دسترس نیست.', 'error');
-      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\s+/g,' ');
-      if (fullName.length < 2) return showToast('نام و نام خانوادگی را کامل وارد کنید.', 'error');
-      state.selectedExamId = examId;
-      state.studentSession = { fullName, examId, pendingCode: null, attemptId: null, token: null };
-      saveState();
-      const button = document.getElementById('student-start-btn');
-      if (button) { button.disabled = true; button.textContent = 'در حال ساخت کد و ورود به آزمون...'; }
-      await startExamAttempt(examId);
+      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\\s+/g, ' ');
+      const password = document.getElementById('stu-password').value;
+      const button = document.getElementById('student-auth-submit');
+      if (fullName.length < 2 || password.length < 8) return showToast('نام کامل و رمز عبور حداقل ۸ نویسه‌ای را وارد کنید.', 'error');
+      button.disabled = true; button.textContent = 'در حال بررسی...';
+      try {
+        const action = studentAuthMode === 'register' ? 'register' : 'login';
+        const result = await studentApi(action, { full_name: fullName, password });
+        if (!result.success || !result.account_token || !result.account) throw new Error('ACCOUNT_AUTH_FAILED');
+        state.studentAccount = { ...result.account, account_token: result.account_token, expires_at: result.expires_at };
+        localStorage.setItem('yadino_student_account', JSON.stringify(state.studentAccount));
+        const dashboard = await studentApi('dashboard', { account_token: state.studentAccount.account_token });
+        state.studentDashboardData = mapStudentDashboard(dashboard);
+        showToast(action === 'register' ? 'حساب شما با موفقیت ساخته شد.' : 'با موفقیت وارد حساب شدید.', 'success');
+        if (state.selectedExamId && state.exams.some(x => x.id === state.selectedExamId && isExamAccessible(x))) {
+          await startExamAttempt(state.selectedExamId);
+        } else navigate('student-dashboard');
+      } catch (err) {
+        const messages = {
+          ACCOUNT_ALREADY_EXISTS: 'با این نام قبلاً حساب ساخته شده است؛ وارد حساب شوید.',
+          NAME_ALREADY_LINKED: 'این نام به یک حساب دیگر متصل است؛ ثبت‌نام انجام نشد.',
+          INVALID_LOGIN: 'نام یا رمز عبور اشتباه است.',
+          INVALID_CREDENTIALS: 'نام را کامل و رمز عبور را حداقل ۸ نویسه وارد کنید.',
+          ACCOUNT_CREATE_FAILED: 'ساخت حساب در سرور انجام نشد.',
+          ACCOUNT_LINK_FAILED: 'اتصال حساب به سوابق قبلی انجام نشد.'
+        };
+        showToast(messages[err.message] || ('عملیات حساب انجام نشد: ' + err.message), 'error');
+      } finally {
+        if (button.isConnected) { button.disabled = false; button.textContent = studentAuthMode === 'register' ? 'ساخت حساب' : 'ورود به حساب'; }
+      }
     }
+
+    function mapStudentDashboard(data) {
+      const exams = data.exams || [];
+      const examById = new Map(exams.map(x => [x.id, x]));
+      const attempts = (data.attempts || []).map(a => ({
+        id: a.id, examId: a.exam_id, studentName: state.studentAccount.full_name,
+        score: a.score, passed: a.passed, violationsCount: a.violation_count || 0,
+        status: a.status, startedAt: a.started_at, submittedAt: a.submitted_at
+      }));
+      const certificates = (data.certificates || []).map(c => {
+        const attempt = attempts.find(a => a.id === c.attempt_id);
+        const exam = attempt ? examById.get(attempt.examId) : null;
+        return {
+          id: c.id, publicToken: c.public_token, verificationCode: c.public_token,
+          certificateNumber: c.certificate_number, studentName: state.studentAccount.full_name,
+          examId: attempt && attempt.examId, courseName: (exam && (exam.course_name || exam.title)) || 'گواهی پایان دوره',
+          score: attempt && attempt.score, status: c.status, issuedAt: c.issued_at
+        };
+      });
+      state.attempts = attempts; state.certificates = certificates;
+      return { attempts, certificates };
+    }
+
+    async function handleStudentLogout() {
+      const token = state.studentAccount && state.studentAccount.account_token;
+      try { if (token) await studentApi('logout', { account_token: token }); } catch {}
+      state.studentAccount = null; state.studentSession = null;
+      state.studentDashboardData = { attempts: [], certificates: [] };
+      localStorage.removeItem('yadino_student_account');
+      sessionStorage.removeItem('yadino_student_session');
+      sessionStorage.removeItem('yadino_exam_recovery');
+      navigate('home');
+    }
+
+
+
     function renderStudentDashboard() {
-      if (!state.studentSession) return renderStudentLogin();
-      const { fullName } = state.studentSession;
-      const myAttempts = state.attempts.filter(a => a.studentName === fullName);
-      const myCerts = state.certificates.filter(c => c.studentName === fullName);
-      return `
-        <section class="max-w-7xl mx-auto px-4 py-8 space-y-8">
-          <div class="glass-card rounded-3xl p-6 flex items-center justify-between">
-            <div><div class="text-xs font-bold text-emerald-600">پنل دانش‌آموز</div><h2 class="text-2xl font-black">${fullName}</h2></div>
-            <button onclick="state.studentSession=null; saveState(); navigate('home');" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm">خروج</button>
-          </div>
-          <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-            ${state.exams.filter(e => isExamAccessible(e)).map(exam => {
-              const att = myAttempts.find(a => a.examId === exam.id);
-              return `
-                <div class="glass-card rounded-2xl p-5">
-                  <h4 class="font-extrabold mb-2">${exam.title}</h4>
-                  ${att ? `<div class="text-xs font-bold ${att.passed ? 'text-emerald-600' : 'text-rose-600'} mb-3">نمره: ${att.score}% | تخلف: ${att.violationsCount || 0}</div>` : ''}
-                  <button onclick="navigate('exam-details', {examId:'${exam.id}'})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">${att ? 'مشاهده جزئیات' : 'شروع آزمون'}</button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-          <div class="grid md:grid-cols-2 gap-5">
-            ${myCerts.map(cert => `
-              <div class="glass-card rounded-2xl p-5 flex items-center gap-4">
-                <div id="stu-qr-${cert.id}" class="p-2 bg-white border rounded-xl"></div>
-                <div>
-                  <div class="font-extrabold">${cert.courseName}</div>
-                  <div class="text-xs font-mono text-slate-500">${cert.certificateNumber}</div>
-                  <div class="text-xs text-slate-500 mt-0.5">تاریخ صدور: ${formatFaDate(cert.issuedAt)}</div>
-                  <button onclick="printCertificateById('${cert.id}')" class="mt-2 px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        </section>
-      `;
+      if (!state.studentAccount) return renderStudentLogin();
+      const fullName = state.studentAccount.full_name;
+      const myAttempts = state.studentDashboardData.attempts || [];
+      const myCerts = state.studentDashboardData.certificates || [];
+      const attemptHtml = myAttempts.length ? myAttempts.map(att => {
+        const exam = state.exams.find(x => x.id === att.examId);
+        return '<div class="border-t py-3"><div class="font-bold text-sm">' + escapeHtml(exam ? exam.title : 'آزمون') + '</div>' +
+          '<div class="text-xs mt-1 ' + (att.passed ? 'text-emerald-700' : 'text-slate-500') + '">' +
+          (att.status === 'submitted' ? 'نمره: ' + att.score + '٪ — ' + (att.passed ? 'قبول شده' : 'قبول نشده') : 'وضعیت: ' + escapeHtml(att.status || 'در حال انجام')) + '</div></div>';
+      }).join('') : '<p class="text-sm text-slate-400 py-3">هنوز آزمونی ثبت نشده است.</p>';
+      const certHtml = myCerts.length ? myCerts.map(cert =>
+        '<div class="border-t py-3 flex items-center gap-3"><div id="stu-qr-' + cert.id + '" class="p-2 bg-white border rounded-xl shrink-0"></div>' +
+        '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
+        '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
+        '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
+        '<button onclick="printCertificateById(\\'' + cert.id + '\\')" class="mt-2 px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button></div></div>'
+      ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
+      const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
+        const att = myAttempts.find(a => a.examId === exam.id);
+        return '<div class="border rounded-xl p-4"><div class="font-extrabold mb-2">' + escapeHtml(exam.title) + '</div>' +
+          (att ? '<div class="text-xs text-emerald-700 mb-2">سابقه شرکت در این آزمون ثبت شده است.</div>' : '') +
+          '<button onclick="startExamAttempt(\\'' + exam.id + '\\')" ' + (att ? 'disabled' : '') +
+          ' class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm disabled:opacity-40">' + (att ? 'قبلاً شرکت کرده‌اید' : 'ورود به آزمون') + '</button></div>';
+      }).join('') || '<p class="text-sm text-slate-400">آزمون فعالی در دسترس نیست.</p>';
+      return '<section class="max-w-7xl mx-auto px-4 py-8 space-y-7">' +
+        '<div class="glass-card rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4"><div>' +
+        '<div class="text-xs font-bold text-emerald-600">حساب دانش‌آموزی من</div><h2 class="text-2xl font-black">' + escapeHtml(fullName) + '</h2>' +
+        '<div class="text-sm text-slate-500 mt-1">شناسه دانش‌آموزی: <b dir="ltr" class="text-brand-700">' + escapeHtml(state.studentAccount.student_code || '') + '</b></div></div>' +
+        '<button onclick="handleStudentLogout()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm">خروج از حساب</button></div>' +
+        '<div class="grid md:grid-cols-2 gap-5"><div class="glass-card rounded-2xl p-5"><div class="font-black text-lg mb-1">سوابق آزمون‌ها</div>' +
+        '<div class="text-xs text-slate-500 mb-3">تعداد آزمون‌های ثبت‌شده: ' + myAttempts.length + '</div>' + attemptHtml + '</div>' +
+        '<div class="glass-card rounded-2xl p-5"><div class="font-black text-lg mb-1">گواهی‌های من</div>' +
+        '<div class="text-xs text-slate-500 mb-3">تعداد گواهی‌ها: ' + myCerts.length + '</div>' + certHtml + '</div></div>' +
+        '<div class="glass-card rounded-2xl p-5"><h3 class="font-black text-lg mb-3">آزمون‌های قابل شرکت</h3>' +
+        '<div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">' + examHtml + '</div></div></section>';
     }
+
+
 
     function mountStudentQRs() {
       if (!state.studentSession) return;
@@ -699,15 +760,15 @@
     }
 
     async function startExamAttempt(examId) {
-      if (!state.studentSession || state.studentSession.examId !== examId || !state.studentSession.fullName)
-        return navigate('student-login', { examId });
+      if (!state.studentAccount || !state.studentAccount.account_token) return navigate('student-login', { examId });
+      state.studentSession = { fullName: state.studentAccount.full_name, examId, pendingCode: null, attemptId: null, token: null };
       const exam = state.exams.find(e => e.id === examId);
       if (!exam || !isExamAccessible(exam)) return showToast('مهلت این آزمون شروع نشده یا پایان یافته است.', 'error');
       try {
-        const issued = await studentApi('issue_code', { exam_id: examId, full_name: state.studentSession.fullName });
+        const issued = await studentApi('issue_code', { exam_id: examId, full_name: state.studentSession.fullName, account_token: state.studentAccount.account_token });
         if (!issued || !issued.success || !issued.code) throw new Error('CODE_ISSUE_FAILED');
         const result = await studentApi('start', {
-          exam_id: examId, full_name: state.studentSession.fullName, code: issued.code
+          exam_id: examId, full_name: state.studentSession.fullName, code: issued.code, account_token: state.studentAccount.account_token
         });
         state.studentSession.pendingCode = null;
         state.studentSession.attemptId = result.attempt_id;
@@ -1398,24 +1459,31 @@
       if (token) {
         state.pendingVerifyToken = token;
         navigate('verify');
-      } else if (state.activeAttempt?.status === 'in_progress'
-        && state.studentSession?.token
-        && state.studentSession.attemptId === state.activeAttempt.id
-        && state.questions.some(q => q.examId === state.activeAttempt.examId)) {
+        return;
+      }
+      try {
+        const saved = localStorage.getItem('yadino_student_account');
+        if (saved) {
+          state.studentAccount = JSON.parse(saved);
+          const dashboard = await studentApi('dashboard', { account_token: state.studentAccount.account_token });
+          state.studentDashboardData = mapStudentDashboard(dashboard);
+        }
+      } catch (err) {
+        state.studentAccount = null;
+        localStorage.removeItem('yadino_student_account');
+      }
+      if (state.activeAttempt?.status === 'in_progress' && state.studentSession?.token &&
+          state.studentSession.attemptId === state.activeAttempt.id &&
+          state.questions.some(q => q.examId === state.activeAttempt.examId) && state.studentAccount) {
         const exam = state.exams.find(x => x.id === state.activeAttempt.examId);
         if (exam) {
           navigate('exam-live');
-          showToast('آزمون نیمه‌تمام از همین برگه مرورگر بازیابی شد؛ مهلت نهایی در سرور کنترل می‌شود.', 'success');
-        } else {
-          state.activeAttempt = null;
-          state.questions = [];
-          state.studentSession = null;
-          saveState();
-          render();
+          showToast('آزمون نیمه‌تمام بازیابی شد؛ مهلت نهایی در سرور کنترل می‌شود.', 'success');
+          return;
         }
-      } else {
-        render();
       }
+      if (state.studentAccount) navigate('student-dashboard');
+      else render();
     };
   </script>
 </body>
