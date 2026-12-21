@@ -884,6 +884,7 @@
           showToast('ورود مدیر و ارتباط API با موفقیت تأیید شد.', 'success');
         }
         navigate('admin');
+        await loadAdminExams();
       } catch (err) {
         state.adminSession = null;
         showToast(err.message || 'ورود مدیر انجام نشد.', 'error');
@@ -891,6 +892,12 @@
         button.disabled = false;
         button.textContent = 'ورود';
       }
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
     }
 
     async function refreshAdminOverview() {
