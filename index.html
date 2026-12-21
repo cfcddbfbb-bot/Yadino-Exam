@@ -341,7 +341,24 @@
     try {
       const sessionRaw = sessionStorage.getItem('yadino_student_session');
       if (sessionRaw) state.studentSession = JSON.parse(sessionRaw);
-    } catch { state.studentSession = null; }
+      const recoveryRaw = sessionStorage.getItem('yadino_exam_recovery');
+      if (recoveryRaw) {
+        const recovery = JSON.parse(recoveryRaw);
+        if (recovery && recovery.attempt?.status === 'in_progress'
+          && recovery.sessionToken && recovery.sessionToken === state.studentSession?.token
+          && recovery.attempt.id === state.studentSession?.attemptId) {
+          state.activeAttempt = recovery.attempt;
+          state.questions = Array.isArray(recovery.questions) ? recovery.questions : [];
+        } else {
+          sessionStorage.removeItem('yadino_exam_recovery');
+        }
+      }
+    } catch {
+      state.studentSession = null;
+      state.activeAttempt = null;
+      state.questions = [];
+      try { sessionStorage.removeItem('yadino_exam_recovery'); } catch {}
+    }
 
     function saveState() {
       try {
@@ -356,6 +373,15 @@
         }));
         if (state.studentSession?.token) sessionStorage.setItem('yadino_student_session', JSON.stringify(state.studentSession));
         else sessionStorage.removeItem('yadino_student_session');
+        if (state.activeAttempt?.status === 'in_progress' && state.studentSession?.token) {
+          sessionStorage.setItem('yadino_exam_recovery', JSON.stringify({
+            attempt: state.activeAttempt,
+            questions: state.questions,
+            sessionToken: state.studentSession.token
+          }));
+        } else {
+          sessionStorage.removeItem('yadino_exam_recovery');
+        }
       } catch (e) { console.warn(e); }
     }
 
@@ -777,6 +803,7 @@
         }
         state.activeAttempt=null;
         if(state.studentSession) state.studentSession.token=null;
+        try { sessionStorage.removeItem('yadino_exam_recovery'); } catch {}
         saveState();
         showToast(autoExpired?'زمان آزمون به پایان رسید و پاسخ‌ها ثبت شد.':`نمره شما: ${result.score}%`,result.passed?'success':'warning');
         navigate('student-dashboard');
@@ -1375,6 +1402,21 @@
       if (token) {
         state.pendingVerifyToken = token;
         navigate('verify');
+      } else if (state.activeAttempt?.status === 'in_progress'
+        && state.studentSession?.token
+        && state.studentSession.attemptId === state.activeAttempt.id
+        && state.questions.some(q => q.examId === state.activeAttempt.examId)) {
+        const exam = state.exams.find(x => x.id === state.activeAttempt.examId);
+        if (exam) {
+          navigate('exam-live');
+          showToast('آزمون نیمه‌تمام از همین مرورگر بازیابی شد. زمان آزمون همچنان طبق سرور محاسبه می‌شود.', 'success');
+        } else {
+          state.activeAttempt = null;
+          state.questions = [];
+          state.studentSession = null;
+          saveState();
+          render();
+        }
       } else {
         render();
       }
