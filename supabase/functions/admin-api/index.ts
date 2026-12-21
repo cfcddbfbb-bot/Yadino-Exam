@@ -154,6 +154,57 @@ Deno.serve(async (req: Request) => {
       if (!rows.length) return json({ error: "EXAM_NOT_FOUND_OR_ALREADY_ARCHIVED" }, 404);
       return json({ success: true, exam: rows[0] });
     }
+    if (body.action === "list_questions") {
+      const examId = typeof body.exam_id === "string" ? body.exam_id : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(examId))
+        return json({ error: "INVALID_EXAM_ID" }, 400);
+      const response = await fetch(
+        `${supabaseUrl}/rest/v1/questions?exam_id=eq.${encodeURIComponent(examId)}&select=id,exam_id,question_text,options,correct_option,sort_order&order=sort_order.asc`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
+      );
+      if (!response.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
+      return json({ success: true, questions: await response.json() });
+    }
+    if (body.action === "create_question") {
+      const examId = typeof body.exam_id === "string" ? body.exam_id : "";
+      const questionText = typeof body.question_text === "string" ? body.question_text.trim() : "";
+      const options = Array.isArray(body.options) ? body.options : [];
+      const correctOption = Number(body.correct_option);
+      const sortOrder = Number.isInteger(body.sort_order) ? body.sort_order : 0;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(examId)
+        || !questionText || questionText.length > 5000
+        || options.length < 2 || options.length > 6
+        || options.some((option: unknown) => typeof option !== "string" || !option.trim() || option.length > 500)
+        || !Number.isInteger(correctOption) || correctOption < 0 || correctOption >= options.length
+        || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) {
+        return json({ error: "INVALID_QUESTION_DATA" }, 400);
+      }
+      const examResponse = await fetch(
+        `${supabaseUrl}/rest/v1/exams?id=eq.${encodeURIComponent(examId)}&is_active=eq.true&archived_at=is.null&select=id`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
+      );
+      if (!examResponse.ok) return json({ error: "DATABASE_QUERY_FAILED" }, 502);
+      if (!(await examResponse.json()).length) return json({ error: "EXAM_NOT_AVAILABLE" }, 404);
+      const response = await fetch(`${supabaseUrl}/rest/v1/questions`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({
+          exam_id: examId,
+          question_text: questionText,
+          options: options.map((option: string) => option.trim()),
+          correct_option: correctOption,
+          sort_order: sortOrder,
+        }),
+      });
+      if (!response.ok) return json({ error: "DATABASE_WRITE_FAILED" }, 502);
+      const rows = await response.json();
+      return json({ success: true, question: rows[0] ?? null }, 201);
+    }
     if (body.action === "create_exam") {
       const title = typeof body.title === "string" ? body.title.trim() : "";
       const courseName = typeof body.course_name === "string" ? body.course_name.trim() : "";
