@@ -609,7 +609,7 @@
         (availableExams.length === 0 ? '<option value="">در حال حاضر آزمونی در بازه مجاز نیست</option>' : availableExams.map(e => '<option value="' + e.id + '" ' + (state.selectedExamId === e.id ? 'selected' : '') + '>' + e.title + '</option>').join('')) +
         '</select><input id="stu-fullname" type="text" required minlength="2" maxlength="180" placeholder="نام و نام خانوادگی" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" />' +
         '<p class="text-xs text-slate-400">کد ورود به‌صورت خودکار و مخفی ساخته می‌شود و فقط برای همین آزمون است. هر دانش‌آموز برای هر آزمون فقط یک بار می‌تواند شرکت کند.</p>' +
-        '<button id="student-start-btn" type="submit" ' + (availableExams.length === 0 ? 'disabled' : '') + ' class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-sm disabled:opacity-50">ورود و شروع آزمون</button></form></div></section>';
+        '<button id="student-start-btn" type="submit" ' + (availableExams.length === 0 ? 'disabled' : '') + ' class="w-full py-4 rounded-xl btn-emerald font-extrabold text-base shadow-lg disabled:opacity-50">ساخت کد و شروع آزمون</button></form></div></section>';
     }
 
     async function handleStudentLogin(e) {
