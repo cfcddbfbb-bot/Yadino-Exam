@@ -1098,8 +1098,21 @@
           <ol class="mt-2 grid sm:grid-cols-2 gap-1 text-xs text-slate-600 list-decimal pr-5">
             ${options.map((option, i) => `<li class="${i === question.correct_option ? 'text-emerald-700 font-bold' : ''}">${escapeHtml(option)} ${i === question.correct_option ? '✓ پاسخ صحیح' : ''}</li>`).join('')}
           </ol>
+          <button onclick="adminDeleteQuestion(' + question.id + ')" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف سؤال</button>
         </article>`;
       }).join('');
+    }
+
+    async function adminDeleteQuestion(questionId) {
+      const ok = await showConfirm('حذف سؤال', 'اگر آزمونی برای این سؤال تلاش ثبت کرده باشد، حذف مجاز نیست. ادامه می‌دهید؟');
+      if (!ok) return;
+      const result = await callAdminApi('delete_question', { question_id: questionId });
+      if (result.error || !result.data?.success) {
+        const msg = result.data?.error === 'QUESTION_LOCKED_BY_ATTEMPTS' ? 'به دلیل وجود سابقه آزمون، حذف این سؤال مجاز نیست.' : 'حذف سؤال انجام نشد.';
+        return showToast(msg, 'error');
+      }
+      showToast('سؤال حذف شد.', 'success');
+      await loadAdminQuestions();
     }
 
     async function adminCreateQuestion(e) {
