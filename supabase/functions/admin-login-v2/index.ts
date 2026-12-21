@@ -1,0 +1,70 @@
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://cfcddbfbb-bot.github.io",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+function base64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+async function hmac(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  return base64url(new Uint8Array(signature));
+}
+
+async function equal(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [x, y] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ]);
+  const aa = new Uint8Array(x), bb = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i];
+  return diff === 0;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+  const origin = req.headers.get("origin");
+  if (origin && origin !== "https://cfcddbfbb-bot.github.io") return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
+
+  try {
+    const adminId = Deno.env.get("ADMIN_USER_ID");
+    const adminCode = Deno.env.get("ADMIN_LOGIN_SECRET");
+    const sessionSecret = Deno.env.get("ADMIN_SESSION_SECRET");
+    if (!adminId || !adminCode || !sessionSecret) return json({ error: "SERVER_CONFIGURATION_ERROR" }, 500);
+
+    const body = await req.json();
+    const id = typeof body.id === "string" ? body.id : "";
+    const code = typeof body.code === "string" ? body.code : "";
+    if (!id || !code || id.length > 100 || code.length > 200) return json({ error: "INVALID_CREDENTIALS" }, 400);
+
+    const [validId, validCode] = await Promise.all([equal(id, adminId), equal(code, adminCode)]);
+    if (!validId || !validCode) return json({ error: "INVALID_CREDENTIALS" }, 401);
+
+    const now = Math.floor(Date.now() / 1000);
+    const payload = { sub: adminId, role: "admin", iat: now, exp: now + 900 };
+    const encodedPayload = base64url(new TextEncoder().encode(JSON.stringify(payload)));
+    const token = encodedPayload + "." + await hmac(sessionSecret, encodedPayload);
+    return json({ success: true, token, expiresIn: 900 });
+  } catch {
+    return json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+  }
+});
