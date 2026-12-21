@@ -1,0 +1,76 @@
+name: YADINO validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - work/yadino-admin-integration-2026-12-21
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate HTML and inline JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+
+          const required = [
+            '<!DOCTYPE html',
+            '<html',
+            'student-api',
+            'admin-api',
+            'yadino_exam_recovery',
+            'record_violation',
+            'verify_certificate'
+          ];
+          for (const token of required) {
+            if (!html.toLowerCase().includes(token.toLowerCase())) {
+              console.error('Missing required frontend marker:', token);
+              process.exitCode = 1;
+            }
+          }
+
+          if (!/<\/html\s*>/i.test(html)) {
+            console.error('HTML closing tag is missing');
+            process.exitCode = 1;
+          }
+
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+            .filter((match) => !/\bsrc\s*=/.test(match[1]));
+          if (scripts.length === 0) {
+            console.error('No inline JavaScript was found');
+            process.exitCode = 1;
+          }
+
+          for (let i = 0; i < scripts.length; i++) {
+            try {
+              new Function(scripts[i][2]);
+            } catch (error) {
+              console.error(`Inline script ${i + 1} has a syntax error:`, error.message);
+              process.exitCode = 1;
+            }
+          }
+
+          if (/service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(html)) {
+            console.error('A server-only Supabase credential marker appears in frontend HTML');
+            process.exitCode = 1;
+          }
+
+          if (process.exitCode) process.exit(process.exitCode);
+          console.log(`Validated HTML and ${scripts.length} inline JavaScript block(s).`);
+          NODE
