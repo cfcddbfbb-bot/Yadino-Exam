@@ -944,6 +944,7 @@
         <div class="font-extrabold">${escapeHtml(row.student_name)} — ${escapeHtml(row.exam_title)}</div>
         <div class="text-xs text-slate-600">وضعیت: ${row.status==='submitted'?'ارسال‌شده':row.status==='in_progress'?'در حال آزمون':escapeHtml(row.status)} | نمره: ${row.score==null?'—':row.score+'%'} | ${row.passed?'قبول':'قبول نشده'}</div>
         <div class="text-xs text-slate-500">تاریخ شروع: ${formatFaDate(row.started_at)} | تخلفات ثبت‌شده: ${row.violation_count||0}</div>
+        ${row.violations?.length ? `<div class="mt-2 text-xs text-amber-800">جزئیات: ${row.violations.map(v => escapeHtml(v.violation_type)).join('، ')}</div>` : ''}
         ${cert ? `<div class="text-xs font-mono">گواهی: ${escapeHtml(cert.certificate_number)} — ${cert.status==='valid'?'معتبر':'باطل‌شده'}</div>${cert.status==='valid'? `<button onclick="adminRevokeCertificate('${cert.id}')" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">ابطال گواهی</button>`:''}` : '<div class="text-xs text-slate-500">گواهی صادر نشده است.</div>'}
       </article>`;
     }
