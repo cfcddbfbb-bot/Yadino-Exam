@@ -1098,7 +1098,7 @@
           <ol class="mt-2 grid sm:grid-cols-2 gap-1 text-xs text-slate-600 list-decimal pr-5">
             ${options.map((option, i) => `<li class="${i === question.correct_option ? 'text-emerald-700 font-bold' : ''}">${escapeHtml(option)} ${i === question.correct_option ? '✓ پاسخ صحیح' : ''}</li>`).join('')}
           </ol>
-          <button onclick="adminDeleteQuestion(' + question.id + ')" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف سؤال</button>
+          <button onclick="adminDeleteQuestion('${question.id}')" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف سؤال</button>
         </article>`;
       }).join('');
     }
