@@ -353,23 +353,43 @@
       } catch (e) { console.warn(e); }
     }
 
+    async function studentApi(action, payload = {}) {
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/student-api`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+        body: JSON.stringify({ action, ...payload })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.error) throw new Error(data.error || 'SERVER_REQUEST_FAILED');
+      return data;
+    }
+
     async function checkSupabaseConnection() {
       const badge = document.getElementById('db-status-badge');
       if (!supabaseClient) {
-        badge.innerHTML = `<i class="fa-solid fa-circle-dot text-amber-500"></i><span>حالت محلی فعال</span>`;
+        badge.innerHTML = `<i class="fa-solid fa-circle-dot text-rose-500"></i><span>اتصال سرور برقرار نیست</span>`;
         return;
       }
       try {
-        const { error } = await supabaseClient.from('exams').select('id').limit(1);
-        if (!error) {
-          state.dbConnected = true;
-          badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
-          badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>اتصال به Supabase پروژه یادینو</span>`;
-        } else {
-          badge.innerHTML = `<i class="fa-solid fa-database text-brand-600"></i><span>Supabase متصل (Fallback فعال)</span>`;
-        }
+        const { data, error } = await supabaseClient.functions.invoke('student-api', {
+          body: { action: 'list_exams' },
+          headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+        });
+        if (error || !data?.success) throw new Error('API unavailable');
+        state.dbConnected = true;
+        state.exams = (data.exams || []).map(x => ({
+          id:x.id,title:x.title,courseName:x.course_name||x.title,description:x.description||'',
+          durationMinutes:x.duration_minutes||30,passingScore:x.pass_score||70,maxAttempts:x.max_attempts||1,
+          startsAt:x.starts_at,endsAt:x.ends_at,isActive:true,isPublished:true,
+          rules:'پاسخ‌ها در سرور ثبت و به‌صورت خودکار تصحیح می‌شوند.'
+        }));
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>اتصال به سرور یادینو برقرار است</span>`;
       } catch (e) {
-        badge.innerHTML = `<i class="fa-solid fa-database text-brand-600"></i><span>حالت همگام‌سازی محلی</span>`;
+        state.dbConnected = false;
+        state.exams = [];
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+        badge.innerHTML = `<i class="fa-solid fa-circle-xmark"></i><span>ارتباط با سرور برقرار نشد</span>`;
       }
     }
 
@@ -572,7 +592,7 @@
               </select>
               <input id="stu-fullname" type="text" required placeholder="نام و نام خانوادگی" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" />
               <input id="stu-code" type="text" required dir="ltr" placeholder="YDN-XXXX-XXXX" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono text-center uppercase" />
-              <p class="text-xs text-slate-400">کد آزمایشی: <code class="font-bold text-brand-700">YDN-DEMO-2026</code></p>
+              <p class="text-xs text-slate-400">کد اختصاصی را از مدیر سامانه دریافت کنید.</p>
               <button type="submit" ${availableExams.length === 0 ? 'disabled' : ''} class="w-full py-3.5 rounded-xl btn-emerald font-extrabold text-sm disabled:opacity-50">تأیید کد و ورود</button>
             </form>
           </div>
@@ -584,43 +604,11 @@
       e.preventDefault();
       const examId = document.getElementById('stu-exam-select').value;
       const exam = state.exams.find(x => x.id === examId);
-      if (!exam || !isExamAccessible(exam)) return showToast('این آزمون در بازه زمانی مجاز نیست.', 'error');
-
-      const fullName = document.getElementById('stu-fullname').value.trim();
+      if (!exam || !isExamAccessible(exam)) return showToast('این آزمون اکنون در دسترس نیست.', 'error');
+      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\\s+/g,' ');
       const rawCode = document.getElementById('stu-code').value.trim().toUpperCase();
-      if (fullName.length < 2) return showToast('نام و نام خانوادگی معتبر نیست.', 'error');
-
-      if (state.dbConnected && supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient.rpc('verify_and_consume_access_code', {
-            p_raw_code: rawCode,
-            p_student_name: fullName,
-            p_exam_id: examId
-          });
-          if (!error && data && data.success) {
-            state.studentSession = { fullName, examId, attemptId: data.attempt_id };
-            saveState();
-            showToast('کد در سرور تأیید و مصرف شد.', 'success');
-            return navigate('student-dashboard');
-          }
-          if (data && data.error) return showToast(data.error, 'error');
-        } catch (err) {
-          console.warn('RPC fallback:', err);
-        }
-      }
-
-      const codeHash = await sha256Hex(rawCode);
-      const codeRecord = state.accessCodes.find(c => c.codeHash === codeHash);
-      if (!codeRecord) return showToast('کد اختصاصی نامعتبر است.', 'error');
-      if (codeRecord.examId !== examId) return showToast('این کد متعلق به آزمون انتخاب‌شده نیست.', 'error');
-      if (codeRecord.status !== 'unused') return showToast('این کد قبلاً مصرف شده یا باطل است.', 'error');
-
-      codeRecord.status = 'used';
-      codeRecord.usedByName = fullName;
-      codeRecord.usedAt = new Date().toISOString();
-      state.studentSession = { fullName, examId, codeId: codeRecord.id };
-      saveState();
-      showToast('ورود انجام شد.', 'success');
+      if (fullName.length < 2 || !rawCode) return showToast('نام و کد اختصاصی را کامل وارد کنید.', 'error');
+      state.studentSession = { fullName, examId, pendingCode: rawCode, attemptId: null, token: null };
       navigate('student-dashboard');
     }
 
@@ -696,31 +684,39 @@
       `;
     }
 
-    function startExamAttempt(examId) {
-      if (!state.studentSession) return navigate('student-login', { examId });
+    async function startExamAttempt(examId) {
+      if (!state.studentSession || state.studentSession.examId !== examId || !state.studentSession.pendingCode)
+        return navigate('student-login', { examId });
       const exam = state.exams.find(e => e.id === examId);
-      if (!exam || !isExamAccessible(exam)) {
-        return showToast('این آزمون در بازه زمانی مجاز نیست یا مهلت آن تمام شده است.', 'error');
+      if (!exam || !isExamAccessible(exam)) return showToast('مهلت این آزمون شروع نشده یا پایان یافته است.', 'error');
+      try {
+        const result = await studentApi('start', {
+          exam_id: examId, full_name: state.studentSession.fullName, code: state.studentSession.pendingCode
+        });
+        state.studentSession.pendingCode = null;
+        state.studentSession.attemptId = result.attempt_id;
+        state.studentSession.token = result.token;
+        state.questions = (result.questions || []).map((q,i) => ({
+          id:q.id,examId,text:q.question_text,options:q.options,points:1,sortOrder:q.sort_order??i
+        }));
+        if (!state.questions.length) throw new Error('NO_QUESTIONS');
+        const startedAt = Date.now();
+        const effectiveEnd = Math.min(startedAt + Number(result.exam.duration_minutes)*60000, Date.parse(result.exam.ends_at));
+        state.activeAttempt = {
+          id:result.attempt_id,examId,studentName:state.studentSession.fullName,currentIndex:0,
+          answers:{},startedAt:new Date(startedAt).toISOString(),effectiveEndAt:new Date(effectiveEnd).toISOString(),
+          violationsCount:0,penaltySeconds:0,status:'in_progress'
+        };
+        saveState();
+        navigate('exam-live');
+      } catch (err) {
+        state.studentSession = null;
+        showToast(err.message === 'ATTEMPT_LIMIT_REACHED' ? 'تعداد دفعات مجاز شما تمام شده است.' :
+          err.message === 'INVALID_OR_USED_CODE' ? 'کد نامعتبر است یا قبلاً استفاده شده است.' :
+          err.message === 'EXAM_CLOSED' ? 'مهلت آزمون پایان یافته است.' :
+          'شروع آزمون از سرور انجام نشد: ' + err.message, 'error');
+        navigate('student-login', { examId });
       }
-      const startMs = Date.now();
-      const endByDuration = startMs + exam.durationMinutes * 60 * 1000;
-      const examEndMs = exam.endsAt ? new Date(exam.endsAt).getTime() : endByDuration;
-      const effectiveEndMs = Math.min(endByDuration, examEndMs);
-
-      state.activeAttempt = {
-        id: state.studentSession.attemptId || ('att-' + Date.now()),
-        examId,
-        studentName: state.studentSession.fullName,
-        currentIndex: 0,
-        answers: {},
-        startedAt: new Date(startMs).toISOString(),
-        effectiveEndAt: new Date(effectiveEndMs).toISOString(),
-        violationsCount: 0,
-        penaltySeconds: 0,
-        status: 'in_progress'
-      };
-      saveState();
-      navigate('exam-live');
     }
 
     function renderLiveExam() {
@@ -762,33 +758,37 @@
       if (await showConfirm('تأیید ارسال نهایی', 'پس از ارسال نهایی امکان تغییر پاسخ وجود ندارد.')) finalizeExamSubmission(false);
     }
 
-    function finalizeExamSubmission(autoExpired = false) {
+    async function finalizeExamSubmission(autoExpired = false) {
       const att = state.activeAttempt;
+      if (!att || att.status !== 'in_progress' || att.submitting) return;
+      att.submitting = true;
       detachAntiCheatListeners();
       if (examTimerInterval) clearInterval(examTimerInterval);
-      const exam = state.exams.find(e => e.id === att.examId);
-      const questions = state.questions.filter(q => q.examId === att.examId);
-      let earned = 0, total = 0;
-      questions.forEach(q => { total += q.points; if (att.answers[q.id] === q.correctIndex) earned += q.points; });
-      const score = total > 0 ? Math.round((earned / total) * 100) : 0;
-      const passed = score >= exam.passingScore;
-      att.status = 'completed'; att.score = score; att.passed = passed;
-      state.attempts.unshift({ ...att });
-      if (passed) {
-        state.certificates.unshift({
-          id: 'cert-' + Date.now(),
-          certificateNumber: `YDN-${new Date().getFullYear()}-${String(state.certificates.length + 1).padStart(4, '0')}`,
-          verificationCode: generateSecureCode('YDNV'),
-          studentName: att.studentName,
-          examId: exam.id,
-          courseName: exam.courseName,
-          score, status: 'valid', issuedAt: new Date().toISOString()
+      try {
+        const answers = Object.entries(att.answers).map(([question_id, selected_option]) => ({question_id,selected_option}));
+        const result = await studentApi('submit', {
+          attempt_id: att.id, token: state.studentSession?.token, answers
         });
+        att.status='completed'; att.score=result.score; att.passed=result.passed;
+        state.attempts.unshift({id:att.id,examId:att.examId,studentName:att.studentName,score:result.score,passed:result.passed,violationsCount:att.violationsCount||0});
+        if (result.certificate) {
+          const exam=state.exams.find(x=>x.id===att.examId);
+          state.certificates.unshift({
+            id:result.certificate.public_token,publicToken:result.certificate.public_token,
+            certificateNumber:result.certificate.certificate_number,verificationCode:result.certificate.public_token,
+            studentName:att.studentName,examId:att.examId,courseName:exam?.courseName||'',
+            score:result.score,status:'valid',issuedAt:result.certificate.issued_at
+          });
+        }
+        state.activeAttempt=null;
+        if(state.studentSession) state.studentSession.token=null;
+        saveState();
+        showToast(autoExpired?'زمان آزمون به پایان رسید و پاسخ‌ها ثبت شد.':`نمره شما: ${result.score}%`,result.passed?'success':'warning');
+        navigate('student-dashboard');
+      } catch(err) {
+        att.submitting=false;
+        showToast('ثبت پاسخ‌ها در سرور ناموفق بود. اتصال را بررسی کنید و دوباره ارسال کنید. '+err.message,'error');
       }
-      state.activeAttempt = null;
-      saveState();
-      showToast(autoExpired ? 'زمان پایان یافت و ثبت شد.' : `نمره شما: ${score}%`, passed ? 'success' : 'warning');
-      navigate('student-dashboard');
     }
 
     function renderVerifyPage() {
@@ -818,29 +818,20 @@
 
     async function handleVerifyCert(e) {
       if (e && e.preventDefault) e.preventDefault();
-      const q = document.getElementById('verify-input').value.trim().toUpperCase();
+      const q = document.getElementById('verify-input').value.trim();
       const box = document.getElementById('verify-result-box');
       if (!q) return;
-
-      if (state.dbConnected && supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient.rpc('verify_certificate', { p_token: q });
-          if (!error && data) {
-            if (!data.found) return box.innerHTML = '<div class="p-4 rounded-xl bg-slate-100 font-bold">پیدا نشد</div>';
-            const dateStr = data.issued_at ? ` — تاریخ صدور: ${formatFaDate(data.issued_at)}` : '';
-            if (data.status === 'revoked') return box.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">باطل‌شده — ${data.student_name}${dateStr}</div>`;
-            return box.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">معتبر — ${data.student_name} (${data.course_name})${dateStr}</div>`;
-          }
-        } catch (err) {
-          console.warn('verify_certificate fallback:', err);
-        }
+      try {
+        const data = await studentApi('verify_certificate', { public_token:q });
+        if (!data.found) return box.innerHTML='<div class="p-4 rounded-xl bg-slate-100 font-bold">گواهی پیدا نشد</div>';
+        const dateStr=data.issued_at?` — تاریخ صدور: ${formatFaDate(data.issued_at)}`:'';
+        const content=`${escapeHtml(data.student_name||'')} (${escapeHtml(data.course_name||'')})${dateStr}`;
+        box.innerHTML=data.valid
+          ? `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">گواهی معتبر است — ${content}</div>`
+          : `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">این گواهی باطل شده است — ${content}</div>`;
+      } catch(err) {
+        box.innerHTML='<div class="p-4 rounded-xl bg-slate-100 font-bold">استعلام از سرور انجام نشد. کد QR یا شناسه عمومی گواهی را وارد کنید.</div>';
       }
-
-      const cert = state.certificates.find(c => c.certificateNumber.toUpperCase() === q || c.verificationCode.toUpperCase() === q);
-      if (!cert) return box.innerHTML = '<div class="p-4 rounded-xl bg-slate-100 font-bold">پیدا نشد</div>';
-      const dateStr = cert.issuedAt ? ` — تاریخ صدور: ${formatFaDate(cert.issuedAt)}` : '';
-      if (cert.status === 'revoked') return box.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">باطل‌شده — ${cert.studentName}${dateStr}</div>`;
-      box.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">معتبر — ${cert.studentName} (${cert.courseName})${dateStr}</div>`;
     }
 
     function renderAdminLogin() {
