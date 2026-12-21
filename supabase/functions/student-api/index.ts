@@ -73,7 +73,11 @@ Deno.serve(async req => {
   if(body.action==="verify_certificate"){
    const token=typeof body.public_token==="string"?body.public_token.trim():"";
    if(!token||token.length>100)return json({error:"INVALID_TOKEN"},400);
-   const r=await rest("yadino_issued_certificates?public_token=eq."+encodeURIComponent(token)+"&select=certificate_number,status,issued_at,attempt_id");
+   const isPublicToken=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token);
+   const isCertificateNumber=/^YDN-[0-9]{4}-[A-Z0-9]{6,16}$/i.test(token);
+   if(!isPublicToken&&!isCertificateNumber)return json({error:"INVALID_TOKEN"},400);
+   const lookup=isPublicToken?"public_token=eq."+encodeURIComponent(token):"certificate_number=eq."+encodeURIComponent(token.toUpperCase());
+   const r=await rest("yadino_issued_certificates?"+lookup+"&select=certificate_number,status,issued_at,attempt_id");
    const rows=await r.json();if(!r.ok)return json({error:"CERTIFICATE_LOOKUP_FAILED"},502);
    if(!rows.length)return json({found:false});
    const a=await rest("yadino_student_attempts?id=eq."+rows[0].attempt_id+"&select=participant_id,exam_id");
