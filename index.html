@@ -525,7 +525,7 @@
         case 'exam-live': root.innerHTML = renderLiveExam(); attachAntiCheatListeners(); startTimerLoop(); break;
         case 'verify': root.innerHTML = renderVerifyPage(); mountVerifyFromToken(); break;
         case 'admin-login': root.innerHTML = renderAdminLogin(); break;
-        case 'admin': root.innerHTML = renderAdminPanel(); if (state.adminTab === 'designer') mountDesignerCanvas(); break;
+        case 'admin': root.innerHTML = renderAdminPanel(); if (state.adminTab === 'designer') mountDesignerCanvas(); if (state.adminTab === 'questions') setTimeout(loadAdminQuestions, 0); break;
         default: root.innerHTML = renderHome();
       }
     }
