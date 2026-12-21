@@ -4,7 +4,7 @@
 - Persian RTL, mobile-first student interface.
 - Student access: full name and one-time exam code; no student email or password.
 - Admin: secure private session, create/edit/archive exams, manage questions and codes, inspect results and certificates.
-- Exams: start/end window, duration, attempt cap, automatic scoring.
+- Exams: start/end window, duration, attempt cap, automatic scoring. Availability uses a half-open interval (`starts_at <= now < ends_at`), with admin-entered local time converted to UTC and enforced server-side.
 - Certificates: downloadable PDF and public verification token/QR.
 
 ## Architecture decisions
