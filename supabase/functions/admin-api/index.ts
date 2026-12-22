@@ -86,6 +86,26 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     if (!body || typeof body.action !== "string") return json({ error: "INVALID_REQUEST" }, 400);
 
+    // Per-session admin API throttling; the raw session token is never stored.
+    const sessionRateBytes = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(sessionSecret + "|" + token),
+    );
+    const sessionRateHash = Array.from(new Uint8Array(sessionRateBytes))
+      .map(x => x.toString(16).padStart(2, "0")).join("");
+    const rateResponse = await fetch(supabaseUrl + "/rest/v1/rpc/yadino_check_student_api_rate", {
+      method: "POST",
+      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_ip_hash: sessionRateHash, p_action_name: "admin_" + body.action }),
+    });
+    const rateAllowed = await rateResponse.json().catch(() => false);
+    if (!rateResponse.ok || rateAllowed !== true) {
+      return new Response(JSON.stringify({ error: "API_RATE_LIMITED", retry_after_seconds: 60 }), {
+        status: 429,
+        headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "60" },
+      });
+    }
+
     if (body.action === "overview") {
       const tables = ["exams", "yadino_student_accounts", "yadino_student_attempts", "yadino_issued_certificates", "exam_violations"];
       const pairs = await Promise.all(tables.map(async table =>
