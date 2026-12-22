@@ -353,10 +353,23 @@
               ...((parsed.certTemplate && parsed.certTemplate.elements) || {})
             }
           };
-          return { ...defaultState, ...parsed, certTemplate: mergedTemplate };
+          const restored = { ...defaultState, ...parsed, certTemplate: mergedTemplate };
+          // Repair stale or malformed local browser data so the home screen can always render.
+          for (const key of ['exams','questions','accessCodes','attempts','violations','certificates','adminResults']) {
+            if (!Array.isArray(restored[key])) restored[key] = [];
+          }
+          if (!restored.studentDashboardData || typeof restored.studentDashboardData !== 'object') {
+            restored.studentDashboardData = { attempts: [], certificates: [] };
+          }
+          if (!Array.isArray(restored.studentDashboardData.attempts)) restored.studentDashboardData.attempts = [];
+          if (!Array.isArray(restored.studentDashboardData.certificates)) restored.studentDashboardData.certificates = [];
+          if (!['home','student-login','student-dashboard','exam-details','exam-live','verify','admin-login','admin'].includes(restored.currentView)) {
+            restored.currentView = 'home';
+          }
+          return restored;
         }
-      } catch (e) { console.warn(e); }
-      return structuredClone(defaultState);
+      } catch (e) { console.warn('Yadino local state recovery:', e); }
+      return JSON.parse(JSON.stringify(defaultState));
     }
 
     let state = loadState();
