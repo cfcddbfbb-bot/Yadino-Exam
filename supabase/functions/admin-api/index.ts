@@ -120,15 +120,20 @@ Deno.serve(async (req: Request) => {
         { method: "PATCH", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ account_id: null }) },
       );
       if (!detached.ok) return json({ error: "STUDENT_UNLINK_FAILED" }, 502);
+      const detachedRows = await detached.json().catch(() => []);
+      const detachedIds = Array.isArray(detachedRows) ? detachedRows.map((row: any) => row.id).filter((id: unknown) =>
+        typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) : [];
       const removed = await fetch(
         `${supabaseUrl}/rest/v1/yadino_student_accounts?id=eq.${encodeURIComponent(studentId)}`,
         { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: "return=representation" } },
       );
       if (!removed.ok) {
-        await fetch(`${supabaseUrl}/rest/v1/yadino_participants?account_id=is.null`, {
-          method: "PATCH", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ account_id: studentId }),
-        }).catch(() => undefined);
+        if (detachedIds.length) {
+          await fetch(`${supabaseUrl}/rest/v1/yadino_participants?id=in.(${detachedIds.join(",")})`, {
+            method: "PATCH", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ account_id: studentId }),
+          }).catch(() => undefined);
+        }
         return json({ error: "STUDENT_DELETE_FAILED" }, 502);
       }
       const deletedRows = await removed.json().catch(() => []);
