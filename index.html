@@ -30,6 +30,7 @@
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
@@ -176,6 +177,7 @@
     const SUPABASE_URL = 'https://kolrikwujrytifwyfbje.supabase.co';
     // Public legacy anon key for Supabase JS gateway compatibility. Never place service-role keys here.
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtvbHJpa3d1anJ5dGlmd3lmYmplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDMzMzUsImV4cCI6MjExMzA3OTMzNX0.FgJZ4bxcADvKB49Lu40OljNiNIj7pj6j3MU71H1Cyx4';
+    const TURNSTILE_SITE_KEY = '0x4AAAAAAG72Oc55nfapbEMu';
 
     function getVerifyUrl(token) {
       const base = `${window.location.origin}${window.location.pathname}`;
@@ -189,6 +191,19 @@
       }
     } catch (err) {
       console.warn('Supabase init warning:', err);
+    }
+
+    let studentTurnstileWidgetId = null;
+    let studentTurnstileToken = null;
+    let adminTurnstileWidgetId = null;
+    let adminTurnstileToken = null;
+
+    async function waitForTurnstile() {
+      for (let i = 0; i < 100; i++) {
+        if (window.turnstile && typeof window.turnstile.render === 'function') return;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      throw new Error('TURNSTILE_SCRIPT_UNAVAILABLE');
     }
 
     const STORAGE_KEY = 'yadino_state_v6'; // Fresh local namespace; prior demo/student state is not imported.
@@ -542,7 +557,7 @@
       const root = document.getElementById('app-root');
       switch (state.currentView) {
         case 'home': root.innerHTML = renderHome(); break;
-        case 'student-login': root.innerHTML = renderStudentLogin(); if (studentAuthMode !== 'register') loadStudentPuzzle(); break;
+        case 'student-login': root.innerHTML = renderStudentLogin(); loadStudentPuzzle(); break;
         case 'student-dashboard': root.innerHTML = renderStudentDashboard(); mountStudentQRs(); break;
         case 'exam-details': root.innerHTML = renderExamDetails(); break;
         case 'exam-live': root.innerHTML = renderLiveExam(); attachAntiCheatListeners(); startTimerLoop(); break;
@@ -619,12 +634,10 @@
         '<form onsubmit="handleStudentAccountAuth(event)" class="space-y-4">' +
         '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="8" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="حداقل ۸ نویسه" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
-        (isRegister ? '' : '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">پازل امنیتی</div><div id="student-puzzle-area" class="text-center text-sm text-slate-600" aria-live="polite">در حال ساخت پازل امن...</div><button type="button" onclick="loadStudentPuzzle()" class="text-xs font-bold text-emerald-700 underline">ساخت پازل تازه</button></div>') +
+        '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div><div id="student-turnstile-widget" class="flex justify-center"></div><div id="student-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div><button type="button" onclick="loadStudentPuzzle()" class="text-xs font-bold text-emerald-700 underline">بارگذاری دوباره CAPTCHA</button></div>' +
         '<p class="text-xs text-slate-500 leading-6">شناسه دانش‌آموزی پس از ثبت‌نام خودکار ساخته می‌شود. رمز را در جای امن نگه دارید؛ بازیابی رمز در این نسخه فعال نیست.</p>' +
         '<button id="student-auth-submit" type="submit" class="w-full py-3.5 rounded-xl btn-emerald font-extrabold">' + (isRegister ? 'ساخت حساب' : 'ورود به حساب') + '</button></form></div></section>';
     }
-
-    let studentPuzzleChallengeId = null;
 
     async function solvePuzzleProof(challengeId) {
       if (!challengeId || !crypto?.subtle) throw new Error('PUZZLE_CHECK_UNAVAILABLE');
@@ -641,18 +654,37 @@
 
     async function loadStudentPuzzle() {
       const area = document.getElementById('student-puzzle-area');
-      if (!area) return;
-      studentPuzzleChallengeId = null;
-      area.textContent = 'در حال آماده‌سازی بررسی ضددرخواست خودکار...';
+      const container = document.getElementById('student-turnstile-widget');
+      if (!area || !container) return;
+      studentTurnstileToken = null;
       try {
-        const data = await studentApi('student_puzzle_challenge');
-        if (!data.success || !data.challenge_id || data.difficulty !== 3) throw new Error('PUZZLE_CREATE_FAILED');
-        studentPuzzleChallengeId = data.challenge_id;
-        const current = document.getElementById('student-puzzle-area');
-        if (current) current.textContent = 'هنگام ورود، یک بررسی محاسباتی کوتاه در مرورگر انجام می‌شود.';
+        if (studentTurnstileWidgetId && window.turnstile) window.turnstile.remove(studentTurnstileWidgetId);
+        studentTurnstileWidgetId = null;
+        container.replaceChildren();
+        area.textContent = 'در حال آماده‌سازی CAPTCHA...';
+        await waitForTurnstile();
+        studentTurnstileWidgetId = window.turnstile.render(container, {
+          sitekey: TURNSTILE_SITE_KEY,
+          action: 'student_auth',
+          theme: 'auto',
+          callback: token => {
+            studentTurnstileToken = token;
+            const status = document.getElementById('student-puzzle-area');
+            if (status) status.textContent = 'تأیید امنیتی انجام شد.';
+          },
+          'expired-callback': () => {
+            studentTurnstileToken = null;
+            const status = document.getElementById('student-puzzle-area');
+            if (status) status.textContent = 'اعتبار تأیید امنیتی تمام شد؛ دوباره بررسی را انجام بده.';
+          },
+          'error-callback': () => {
+            studentTurnstileToken = null;
+            const status = document.getElementById('student-puzzle-area');
+            if (status) status.textContent = 'بارگذاری CAPTCHA ناموفق بود؛ دوباره تلاش کن.';
+          }
+        });
       } catch (err) {
-        const current = document.getElementById('student-puzzle-area');
-        if (current) current.textContent = 'بررسی امنیتی از سرور دریافت نشد. روی ساخت بررسی تازه بزن.';
+        area.textContent = 'CAPTCHA بارگذاری نشد. اتصال اینترنت و مسدود نبودن Cloudflare را بررسی کن.';
       }
     }
 
@@ -665,13 +697,9 @@
       button.disabled = true; button.textContent = 'در حال بررسی...';
       try {
         const action = studentAuthMode === 'register' ? 'register' : 'login';
-        if (action === 'login' && !studentPuzzleChallengeId) throw new Error('PUZZLE_REQUIRED');
-        const puzzleProof = action === 'login' ? await solvePuzzleProof(studentPuzzleChallengeId) : null;
-        const result = await studentApi(action, {
-          full_name: fullName, password,
-          ...(action === 'login' ? { challenge_id: studentPuzzleChallengeId, selected_option: puzzleProof } : {})
-        });
-        studentPuzzleChallengeId = null;
+        if (!studentTurnstileToken) throw new Error('CAPTCHA_REQUIRED');
+        const result = await studentApi(action, { full_name: fullName, password, turnstile_token: studentTurnstileToken });
+        studentTurnstileToken = null;
         if (!result.success || !result.account_token || !result.account) throw new Error('ACCOUNT_AUTH_FAILED');
         state.studentAccount = { ...result.account, account_token: result.account_token, expires_at: result.expires_at };
         localStorage.setItem('yadino_student_account', JSON.stringify(state.studentAccount));
@@ -686,10 +714,9 @@
           ACCOUNT_ALREADY_EXISTS: 'با این نام قبلاً حساب ساخته شده است؛ وارد حساب شوید.',
           NAME_ALREADY_LINKED: 'این نام به یک حساب دیگر متصل است؛ ثبت‌نام انجام نشد.',
           INVALID_LOGIN: 'نام یا رمز عبور اشتباه است.',
-          PUZZLE_REQUIRED: 'ابتدا یک گزینه از پازل را انتخاب کنید.',
-          PUZZLE_INCORRECT: 'پاسخ پازل درست نبود یا منقضی شد. پازل تازه ساخته شد.',
-          PUZZLE_CREATE_FAILED: 'ساخت پازل در سرور انجام نشد.',
-          PUZZLE_CHECK_UNAVAILABLE: 'بررسی پازل در سرور انجام نشد.',
+          CAPTCHA_REQUIRED: 'ابتدا تأیید امنیتی Cloudflare را انجام بده.',
+          CAPTCHA_INVALID: 'تأیید امنیتی معتبر نیست یا منقضی شده است؛ دوباره تلاش کن.',
+          CAPTCHA_NOT_CONFIGURED: 'تنظیم امنیتی سرور هنوز کامل نشده است.',
           TOO_MANY_LOGIN_ATTEMPTS: 'تعداد تلاش‌های ناموفق زیاد است. برای امنیت، ۱۵ دقیقه دیگر دوباره تلاش کنید.',
           API_RATE_LIMITED: 'تعداد درخواست‌ها زیاد است. کمی صبر کنید و دوباره تلاش کنید.',
           INVALID_CREDENTIALS: 'نام را کامل و رمز عبور را حداقل ۸ نویسه وارد کنید.',
@@ -697,7 +724,7 @@
           ACCOUNT_LINK_FAILED: 'اتصال حساب به سوابق قبلی انجام نشد.'
         };
         showToast(messages[err.message] || ('عملیات حساب انجام نشد: ' + err.message), 'error');
-        if (studentAuthMode !== 'register') await loadStudentPuzzle();
+        await loadStudentPuzzle();
       } finally {
         if (button.isConnected) { button.disabled = false; button.textContent = studentAuthMode === 'register' ? 'ساخت حساب' : 'ورود به حساب'; }
       }
@@ -966,7 +993,7 @@
     }
 
     function renderAdminLogin() {
-      loadAdminPuzzle();
+      setTimeout(() => loadAdminPuzzle(), 0);
       return `
         <section class="max-w-md mx-auto px-4 py-12">
           <div class="glass-card rounded-3xl p-8">
@@ -976,9 +1003,10 @@
               <input id="adm-id" type="text" dir="ltr" required autocomplete="username" placeholder="شناسه مدیر" class="w-full px-4 py-3 rounded-xl border text-sm" />
               <input id="adm-code" type="password" dir="ltr" required autocomplete="current-password" placeholder="کد ورود مدیر" class="w-full px-4 py-3 rounded-xl border text-sm" />
               <div class="rounded-2xl border border-violet-200 bg-violet-50 p-4 space-y-3">
-                <div class="text-sm font-extrabold text-slate-800">پازل امنیتی</div>
-                <div id="admin-puzzle-area" class="text-center text-sm text-slate-600" aria-live="polite">در حال ساخت پازل امن...</div>
-                <button type="button" onclick="loadAdminPuzzle()" class="text-xs font-bold text-violet-700 underline">ساخت پازل تازه</button>
+                <div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div>
+                <div id="admin-turnstile-widget" class="flex justify-center"></div>
+                <div id="admin-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div>
+                <button type="button" onclick="loadAdminPuzzle()" class="text-xs font-bold text-violet-700 underline">بارگذاری دوباره CAPTCHA</button>
               </div>
               <button id="admin-login-submit" type="submit" class="w-full py-3.5 rounded-xl btn-primary font-extrabold text-sm">ورود</button>
             </form>
@@ -989,26 +1017,37 @@
 
     async function loadAdminPuzzle() {
       const area = document.getElementById('admin-puzzle-area');
-      if (!supabaseClient) {
-        if (area) area.textContent = 'اتصال سرور در دسترس نیست.';
-        return;
-      }
-      window.adminPuzzleChallengeId = null;
-      if (area) area.textContent = 'در حال آماده‌سازی بررسی ضددرخواست خودکار...';
+      const container = document.getElementById('admin-turnstile-widget');
+      if (!area || !container) return;
+      adminTurnstileToken = null;
       try {
-        const { data, error } = await supabaseClient.functions.invoke('admin-login-v2', {
-          body: { action: 'challenge' },
-          headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+        if (adminTurnstileWidgetId && window.turnstile) window.turnstile.remove(adminTurnstileWidgetId);
+        adminTurnstileWidgetId = null;
+        container.replaceChildren();
+        area.textContent = 'در حال آماده‌سازی CAPTCHA...';
+        await waitForTurnstile();
+        adminTurnstileWidgetId = window.turnstile.render(container, {
+          sitekey: TURNSTILE_SITE_KEY,
+          action: 'admin_login',
+          theme: 'auto',
+          callback: token => {
+            adminTurnstileToken = token;
+            const status = document.getElementById('admin-puzzle-area');
+            if (status) status.textContent = 'تأیید امنیتی انجام شد.';
+          },
+          'expired-callback': () => {
+            adminTurnstileToken = null;
+            const status = document.getElementById('admin-puzzle-area');
+            if (status) status.textContent = 'اعتبار تأیید امنیتی تمام شد؛ دوباره بررسی را انجام بده.';
+          },
+          'error-callback': () => {
+            adminTurnstileToken = null;
+            const status = document.getElementById('admin-puzzle-area');
+            if (status) status.textContent = 'بارگذاری CAPTCHA ناموفق بود؛ دوباره تلاش کن.';
+          }
         });
-        if (error || !data?.success || data.difficulty !== 3 || !data.challengeId) {
-          throw new Error('ساخت بررسی امنیتی انجام نشد.');
-        }
-        window.adminPuzzleChallengeId = data.challengeId;
-        const currentArea = document.getElementById('admin-puzzle-area');
-        if (currentArea) currentArea.textContent = 'هنگام ورود، یک بررسی محاسباتی کوتاه در مرورگر انجام می‌شود.';
       } catch (err) {
-        const currentArea = document.getElementById('admin-puzzle-area');
-        if (currentArea) currentArea.textContent = 'بررسی امنیتی از سرور دریافت نشد. روی ساخت بررسی تازه بزن.';
+        area.textContent = 'CAPTCHA بارگذاری نشد. اتصال اینترنت و مسدود نبودن Cloudflare را بررسی کن.';
       }
     }
 
@@ -1018,24 +1057,24 @@
       const code = document.getElementById('adm-code').value;
       const button = document.getElementById('admin-login-submit');
       if (!supabaseClient) return showToast('اتصال Supabase در دسترس نیست.', 'error');
-      if (!window.adminPuzzleChallengeId) {
-        showToast('ابتدا بررسی امنیتی را تازه‌سازی کن.', 'error');
+      if (!adminTurnstileToken) {
+        showToast('ابتدا تأیید امنیتی Cloudflare را انجام بده.', 'error');
         return;
       }
       button.disabled = true;
       button.textContent = 'در حال بررسی...';
       try {
-        const puzzleProof = await solvePuzzleProof(window.adminPuzzleChallengeId);
         const { data, error } = await supabaseClient.functions.invoke('admin-login-v2', {
-          body: { action: 'login', id, code, challengeId: window.adminPuzzleChallengeId, selectedOption: puzzleProof },
+          body: { action: 'login', id, code, turnstileToken: adminTurnstileToken },
           headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
         });
-        window.adminPuzzleChallengeId = null;
+        adminTurnstileToken = null;
         if (error || !data || data.success !== true || typeof data.token !== 'string') {
           const reason = data?.error;
-          if (reason === 'PUZZLE_INCORRECT' || reason === 'PUZZLE_REQUIRED') throw new Error('پاسخ پازل درست نبود یا منقضی شد. پازل تازه ساخته شد.');
+          if (reason === 'CAPTCHA_INVALID' || reason === 'CAPTCHA_REQUIRED') throw new Error('تأیید امنیتی معتبر نیست؛ CAPTCHA را دوباره انجام بده.');
+          if (reason === 'CAPTCHA_NOT_CONFIGURED') throw new Error('تنظیم Secret Key در Supabase هنوز انجام نشده است.');
           if (reason === 'TOO_MANY_LOGIN_ATTEMPTS') throw new Error('تلاش‌های ورود بیش از حد مجاز است. کمی بعد دوباره امتحان کن.');
-          throw new Error('ورود تأیید نشد. شناسه، کد و پازل را بررسی کن.');
+          throw new Error('ورود تأیید نشد. شناسه، کد و CAPTCHA را بررسی کن.');
         }
         state.adminSession = { token: data.token, expiresAt: Date.now() + Number(data.expiresIn || 900) * 1000, role: 'admin' };
         const check = await callAdminApi('overview');
