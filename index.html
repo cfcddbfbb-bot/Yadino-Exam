@@ -1444,10 +1444,10 @@
               <div class="text-xs font-extrabold text-brand-700">قالب گواهی‌نامه</div>
               <label class="block text-xs font-bold text-slate-600">آپلود عکس قالب آماده</label>
               <input type="file" accept="image/*" onchange="handleCertBgFile(this)" class="w-full text-xs" />
-              <input type="text" dir="ltr" value="${state.certTemplate.bgImage && !state.certTemplate.bgImage.startsWith('data:') ? state.certTemplate.bgImage : ''}" placeholder="یا لینک عکس (مثلاً cert-bg.png)" onchange="state.certTemplate.bgImage=this.value.trim(); saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-xs" />
+              <input type="text" dir="ltr" value="${escapeHtml(state.certTemplate.bgImage && !state.certTemplate.bgImage.startsWith('data:') ? state.certTemplate.bgImage : '')}" placeholder="یا لینک عکس (مثلاً cert-bg.png)" onchange="state.certTemplate.bgImage=this.value.trim(); saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-xs" />
               <div class="flex items-center justify-between gap-2">
                 <label class="text-xs font-bold text-slate-600">رنگ حاشیه</label>
-                <input type="color" value="${state.certTemplate.borderColor}" onchange="state.certTemplate.borderColor=this.value; saveState(); render();" class="w-12 h-8 rounded border" />
+                <input type="color" value="${safeCertColor(state.certTemplate.borderColor, '#6D28D9')}" onchange="state.certTemplate.borderColor=this.value; saveState(); render();" class="w-12 h-8 rounded border" />
                 <button type="button" onclick="state.certTemplate.bgImage=''; saveState(); render();" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">حذف عکس</button>
               </div>
             </div>
@@ -1455,23 +1455,23 @@
             <div class="space-y-2.5">
               <div class="text-xs font-extrabold text-emerald-700">تنظیم جایگاه و ظاهر هر بخش</div>
               <select onchange="selectedDesignerEl=this.value; render();" class="w-full px-3 py-2 rounded-xl border text-sm font-bold">
-                ${Object.entries(state.certTemplate.elements).map(([k, v]) => `<option value="${k}" ${selectedDesignerEl===k?'selected':''}>${v.label}</option>`).join('')}
+                ${Object.entries(state.certTemplate.elements).filter(([k]) => ['title','studentName','courseName','certNumber','issueDate','qr'].includes(k)).map(([k, v]) => `<option value="${escapeHtml(k)}" ${selectedDesignerEl===k?'selected':''}>${escapeHtml(v.label)}</option>`).join('')}
               </select>
               ${selectedDesignerEl === 'title' ? `
-                <input type="text" value="${el.text || ''}" onchange="state.certTemplate.elements.title.text=this.value; state.certTemplate.title=this.value; saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-sm" placeholder="متن عنوان گواهی" />
+                <input type="text" value="${escapeHtml(el.text || '')}" onchange="state.certTemplate.elements.title.text=this.value; state.certTemplate.title=this.value; saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-sm" placeholder="متن عنوان گواهی" />
               ` : ''}
               <div class="grid grid-cols-2 gap-2">
                 <label class="text-xs text-slate-500">افقی X (%)
-                  <input type="number" step="0.5" min="0" max="100" value="${el.x}" onchange="state.certTemplate.elements[selectedDesignerEl].x=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                  <input type="number" step="0.5" min="0" max="100" value="${safeCertNumber(el.x, 50, 0, 100)}" onchange="state.certTemplate.elements[selectedDesignerEl].x=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
                 </label>
                 <label class="text-xs text-slate-500">عمودی Y (%)
-                  <input type="number" step="0.5" min="0" max="100" value="${el.y}" onchange="state.certTemplate.elements[selectedDesignerEl].y=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                  <input type="number" step="0.5" min="0" max="100" value="${safeCertNumber(el.y, 50, 0, 100)}" onchange="state.certTemplate.elements[selectedDesignerEl].y=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
                 </label>
                 <label class="text-xs text-slate-500">اندازه / عرض
-                  <input type="number" min="8" max="90" value="${selectedDesignerEl === 'qr' ? el.w : el.fontSize}" onchange="if(selectedDesignerEl==='qr'){state.certTemplate.elements.qr.w=Number(this.value);}else{state.certTemplate.elements[selectedDesignerEl].fontSize=Number(this.value);} saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                  <input type="number" min="8" max="90" value="${safeCertNumber(selectedDesignerEl === 'qr' ? el.w : el.fontSize, 16, 8, 90)}" onchange="if(selectedDesignerEl==='qr'){state.certTemplate.elements.qr.w=Number(this.value);}else{state.certTemplate.elements[selectedDesignerEl].fontSize=Number(this.value);} saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
                 </label>
                 <label class="text-xs text-slate-500">رنگ متن
-                  <input type="color" value="${el.color || '#0F172A'}" onchange="state.certTemplate.elements[selectedDesignerEl].color=this.value; saveState(); render();" class="mt-1 w-full h-10 rounded-xl border" />
+                  <input type="color" value="${safeCertColor(el.color, '#0F172A')}" onchange="state.certTemplate.elements[selectedDesignerEl].color=this.value; saveState(); render();" class="mt-1 w-full h-10 rounded-xl border" />
                 </label>
               </div>
               <button type="button" onclick="printCertificateById(state.certificates[0]?.id || 'cert-demo-1')" class="w-full py-2.5 rounded-xl btn-emerald font-bold text-xs">پیش‌نمایش چاپ / PDF</button>
