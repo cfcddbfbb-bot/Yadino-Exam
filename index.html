@@ -1615,7 +1615,7 @@
     window.addEventListener('online', () => document.getElementById('offline-banner').classList.add('hidden'));
     window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
 
-    document.addEventListener('DOMContentLoaded', async function () {
+    async function startYadinoApp() {
       await checkSupabaseConnection();
       const token = new URLSearchParams(window.location.search).get('token');
       if (token) {
@@ -1646,7 +1646,13 @@
       }
       if (state.studentAccount) navigate('student-dashboard');
       else render();
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startYadinoApp, { once: true });
+    } else {
+      startYadinoApp();
+    }
   </script>
 </body>
 </html>
