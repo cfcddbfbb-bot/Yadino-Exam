@@ -56,6 +56,13 @@
       transition: all .2s ease;
     }
     .btn-emerald:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .glass-card { border-radius: 1.5rem; }
+    .site-section { animation: yadino-rise .45s ease both; }
+    .exam-card { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .exam-card:hover { transform: translateY(-4px); border-color: #C4B5FD; box-shadow: 0 16px 36px rgba(76,29,149,.10); }
+    .hero-orb { position:absolute; border-radius:9999px; filter:blur(1px); pointer-events:none; }
+    @keyframes yadino-rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @media (prefers-reduced-motion: reduce) { .site-section, .exam-card { animation:none; transition:none; } }
     .cert-canvas {
       position: relative;
       width: 100%;
@@ -315,6 +322,7 @@
     const defaultState = {
       dbConnected: false,
       adminResults: [],
+      adminStudents: [],
       currentView: 'home',
       activeHomeTab: 'active',
       studentSession: null,
@@ -563,37 +571,39 @@
       }
     }
 
-    async function openStudentArea() {
-      // Restore the existing student account before deciding whether login is needed.
+    async function openStudentArea(examId = null) {
+      if (examId) state.selectedExamId = examId;
       if (!state.studentAccount) {
         try {
           const saved = localStorage.getItem('yadino_student_account');
           if (saved) state.studentAccount = JSON.parse(saved);
-        } catch {
-          state.studentAccount = null;
-        }
+        } catch { state.studentAccount = null; }
       }
-
       const accountToken = state.studentAccount?.account_token;
-      if (accountToken) {
-        try {
-          const dashboard = await studentApi('dashboard', { account_token: accountToken });
-          state.studentDashboardData = mapStudentDashboard(dashboard);
-          navigate('student-dashboard');
-          return;
-        } catch (err) {
-          // Only clear a stored login after the server rejects it; temporary network
-          // failures should not silently sign the student out.
-          if (['INVALID_ACCOUNT_TOKEN','ACCOUNT_SESSION_EXPIRED','UNAUTHORIZED'].includes(err.message)) {
-            state.studentAccount = null;
-            localStorage.removeItem('yadino_student_account');
-          } else {
-            showToast('ارتباط با سرور برقرار نشد؛ حساب شما حذف نشده است. دوباره تلاش کنید.', 'error');
-            return;
-          }
+      if (!accountToken) {
+        navigate('student-login');
+        return;
+      }
+      // Render the saved account immediately. A temporary API/rate-limit failure
+      // must never turn a valid local session into a fresh login request.
+      navigate('student-dashboard');
+      try {
+        const dashboard = await studentApi('dashboard', { account_token: accountToken });
+        state.studentDashboardData = mapStudentDashboard(dashboard);
+        if (examId && state.exams.some(x => x.id === examId && isExamAccessible(x))) {
+          await startExamAttempt(examId);
+        } else if (state.currentView === 'student-dashboard') {
+          render();
+        }
+      } catch (err) {
+        if (['INVALID_ACCOUNT_TOKEN','ACCOUNT_SESSION_EXPIRED','UNAUTHORIZED','ACCOUNT_LOGIN_REQUIRED'].includes(err.message)) {
+          state.studentAccount = null;
+          localStorage.removeItem('yadino_student_account');
+          navigate('student-login');
+        } else {
+          showToast('اتصال موقتاً برقرار نشد؛ ورود شما حفظ شده است. برای تازه‌سازی اطلاعات دوباره تلاش کنید.', 'warning');
         }
       }
-      navigate('student-login');
     }
 
     function navigate(view, params = {}) {
@@ -652,8 +662,10 @@
       const tab = state.activeHomeTab;
       const filteredExams = state.exams.filter(e => e.isPublished && getExamStatus(e) === tab);
       return `
-        <section class="relative overflow-hidden bg-gradient-to-bl from-brand-900 via-brand-700 to-emerald-600 text-white py-14 px-4">
-          <div class="max-w-7xl mx-auto text-center lg:text-right">
+        <section class="site-section relative overflow-hidden bg-gradient-to-bl from-brand-900 via-brand-700 to-emerald-600 text-white py-14 px-4">
+          <span aria-hidden="true" class="hero-orb w-56 h-56 -top-20 -left-10 bg-white/10"></span>
+          <span aria-hidden="true" class="hero-orb w-40 h-40 bottom-0 right-1/4 bg-emerald-300/10"></span>
+          <div class="relative z-10 max-w-7xl mx-auto text-center lg:text-right">
             <h1 class="text-3xl sm:text-5xl font-black leading-tight mb-4">برگزاری امن آزمون و صدور آنی گواهی با <span class="text-emerald-300">یادینو</span></h1>
             <p class="text-brand-100 text-base sm:text-lg max-w-2xl mb-7">ورود بدون ایمیل با کد اختصاصی یک‌بارمصرف، زمان‌بندی دقیق آزمون و گواهی‌نامه مجهز به QR Code.</p>
             <div class="flex flex-wrap gap-3">
@@ -677,7 +689,7 @@
             </div>
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
               ${filteredExams.length === 0 ? '<div class="col-span-full text-center py-10 text-slate-400 font-bold">آزمونی در این بازه زمانی فعال نیست.</div>' : filteredExams.map(exam => `
-                <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
+                <div class="exam-card bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
                   <div>
                     <div class="text-xs font-bold text-brand-700 mb-2">${exam.courseName}</div>
                     <h3 class="text-lg font-extrabold text-slate-900 mb-2">${exam.title}</h3>
@@ -687,7 +699,7 @@
                       <div>پایان: ${formatFaDate(exam.endsAt)}</div>
                     </div>
                   </div>
-                  <button onclick="navigate('student-login', {examId:'${exam.id}'})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
+                  <button onclick="openStudentArea('${exam.id}')" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
                 </div>
               `).join('')}
             </div>
@@ -1220,7 +1232,7 @@
 
     function renderAdminPanel() {
       if (!state.adminSession) return renderAdminLogin();
-      const tabs = ['dashboard','exams','questions','codes','results','designer'];
+      const tabs = ['dashboard','students','exams','questions','codes','results','designer'];
       return `
         <section class="max-w-7xl mx-auto px-4 py-6">
           <div class="flex justify-between items-center mb-5">
@@ -1228,11 +1240,45 @@
             <button onclick="logoutAdmin()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">خروج</button>
           </div>
           <div class="flex flex-wrap gap-2 mb-6">
-            ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render(); ${t==='results'?'loadAdminResults()':''}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای ورود',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
+            ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render(); ${t==='results'?'loadAdminResults()':t==='students'?'loadAdminStudents()':''}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',students:'دانش‌آموزان',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای ورود',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
           </div>
-          ${state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'results' ? renderAdminResults() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm space-y-3"><div>آزمون‌ها: ${state.adminOverview?.exams ?? '—'} | تلاش‌ها: ${state.adminOverview?.yadino_student_attempts ?? '—'} | تخلفات قدیمی: ${state.adminOverview?.exam_violations ?? '—'} | گواهی‌ها: ${state.adminOverview?.yadino_issued_certificates ?? '—'}</div><button onclick="refreshAdminOverview()" class="underline text-brand-700">به‌روزرسانی آمار</button></div>`}
+          ${state.adminTab === 'students' ? renderAdminStudents() : state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'results' ? renderAdminResults() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm space-y-4"><h3 class="font-black text-lg">نمای کلی سامانه</h3><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><div class="rounded-2xl bg-brand-50 p-4"><div class="text-xs text-brand-700">دانش‌آموزان ثبت‌نام‌شده</div><div class="text-3xl font-black mt-2">${state.adminOverview?.yadino_student_accounts ?? '—'}</div></div><div class="rounded-2xl bg-emerald-50 p-4"><div class="text-xs text-emerald-700">آزمون‌ها</div><div class="text-3xl font-black mt-2">${state.adminOverview?.exams ?? '—'}</div></div><div class="rounded-2xl bg-slate-50 p-4"><div class="text-xs text-slate-600">تلاش‌های آزمون</div><div class="text-3xl font-black mt-2">${state.adminOverview?.yadino_student_attempts ?? '—'}</div></div><div class="rounded-2xl bg-amber-50 p-4"><div class="text-xs text-amber-700">گواهی‌ها</div><div class="text-3xl font-black mt-2">${state.adminOverview?.yadino_issued_certificates ?? '—'}</div></div></div><div class="flex flex-wrap gap-3"><button onclick="refreshAdminOverview()" class="px-4 py-2 rounded-xl border font-bold text-brand-700">به‌روزرسانی آمار</button><button onclick="state.adminTab='students';render();loadAdminStudents()" class="px-4 py-2 rounded-xl btn-primary font-bold">مدیریت دانش‌آموزان</button></div></div>`}
         </section>
       `;
+    }
+
+    function renderAdminStudents() {
+      const students = Array.isArray(state.adminStudents) ? state.adminStudents : [];
+      return `<div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">مدیریت دانش‌آموزان</h3><p class="text-xs text-slate-500 mt-1">تعداد حساب‌های ثبت‌شده: <b class="text-brand-700">${state.adminOverview?.yadino_student_accounts ?? students.length}</b></p></div><button onclick="loadAdminStudents()" class="px-4 py-2 rounded-xl btn-primary text-xs font-bold">به‌روزرسانی فهرست</button></div>
+        <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${formatFaDate(student.created_at)}</div></div><button onclick="adminDeleteStudent('${student.id}')" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
+        <p class="text-xs text-slate-500 leading-6">حذف حساب، دسترسی ورود دانش‌آموز را لغو می‌کند؛ سوابق آزمون‌ها و گواهی‌های قبلی برای حفظ گزارش‌ها باقی می‌مانند.</p>
+      </div>`;
+    }
+
+    async function loadAdminStudents() {
+      const box = document.getElementById('admin-students-list');
+      if (box) box.textContent = 'در حال دریافت فهرست دانش‌آموزان...';
+      const result = await callAdminApi('list_students');
+      if (result.error || !result.data?.success) {
+        if (box) box.textContent = 'دریافت فهرست دانش‌آموزان ناموفق بود.';
+        return showToast('فهرست دانش‌آموزان دریافت نشد.', 'error');
+      }
+      state.adminStudents = result.data.students || [];
+      state.adminOverview = { ...(state.adminOverview || {}), yadino_student_accounts: result.data.count ?? state.adminStudents.length };
+      if (state.currentView === 'admin' && state.adminTab === 'students') render();
+    }
+
+    async function adminDeleteStudent(studentId) {
+      const student = state.adminStudents.find(x => x.id === studentId);
+      if (!student) return showToast('دانش‌آموز موردنظر پیدا نشد.', 'error');
+      const ok = await showConfirm('حذف حساب دانش‌آموز', `حساب «${student.full_name}» حذف شود؟ دسترسی ورود لغو می‌شود، اما سوابق آزمون و گواهی‌ها حفظ خواهند شد.`);
+      if (!ok) return;
+      const result = await callAdminApi('delete_student', { student_id: studentId });
+      if (result.error || !result.data?.success) return showToast('حذف حساب انجام نشد.', 'error');
+      showToast('حساب دانش‌آموز حذف شد و سوابق قبلی حفظ شدند.', 'success');
+      await refreshAdminOverview();
+      await loadAdminStudents();
     }
 
     function renderAdminResults() {
@@ -1721,8 +1767,11 @@
           state.studentDashboardData = mapStudentDashboard(dashboard);
         }
       } catch (err) {
-        state.studentAccount = null;
-        localStorage.removeItem('yadino_student_account');
+        // Keep the stored login on temporary network, server, or rate-limit errors.
+        if (['INVALID_ACCOUNT_TOKEN','ACCOUNT_SESSION_EXPIRED','UNAUTHORIZED','ACCOUNT_LOGIN_REQUIRED'].includes(err?.message)) {
+          state.studentAccount = null;
+          localStorage.removeItem('yadino_student_account');
+        }
       }
       if (state.activeAttempt?.status === 'in_progress' && state.studentSession?.token &&
           state.studentSession.attemptId === state.activeAttempt.id &&
