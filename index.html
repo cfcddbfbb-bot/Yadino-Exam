@@ -662,8 +662,10 @@
       const tab = state.activeHomeTab;
       const filteredExams = state.exams.filter(e => e.isPublished && getExamStatus(e) === tab);
       return `
-        <section class="relative overflow-hidden bg-gradient-to-bl from-brand-900 via-brand-700 to-emerald-600 text-white py-14 px-4">
-          <div class="max-w-7xl mx-auto text-center lg:text-right">
+        <section class="site-section relative overflow-hidden bg-gradient-to-bl from-brand-900 via-brand-700 to-emerald-600 text-white py-14 px-4">
+          <span aria-hidden="true" class="hero-orb w-56 h-56 -top-20 -left-10 bg-white/10"></span>
+          <span aria-hidden="true" class="hero-orb w-40 h-40 bottom-0 right-1/4 bg-emerald-300/10"></span>
+          <div class="relative z-10 max-w-7xl mx-auto text-center lg:text-right">
             <h1 class="text-3xl sm:text-5xl font-black leading-tight mb-4">برگزاری امن آزمون و صدور آنی گواهی با <span class="text-emerald-300">یادینو</span></h1>
             <p class="text-brand-100 text-base sm:text-lg max-w-2xl mb-7">ورود بدون ایمیل با کد اختصاصی یک‌بارمصرف، زمان‌بندی دقیق آزمون و گواهی‌نامه مجهز به QR Code.</p>
             <div class="flex flex-wrap gap-3">
@@ -687,7 +689,7 @@
             </div>
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
               ${filteredExams.length === 0 ? '<div class="col-span-full text-center py-10 text-slate-400 font-bold">آزمونی در این بازه زمانی فعال نیست.</div>' : filteredExams.map(exam => `
-                <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
+                <div class="exam-card bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
                   <div>
                     <div class="text-xs font-bold text-brand-700 mb-2">${exam.courseName}</div>
                     <h3 class="text-lg font-extrabold text-slate-900 mb-2">${exam.title}</h3>
