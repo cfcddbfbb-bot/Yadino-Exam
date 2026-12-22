@@ -625,45 +625,35 @@
     }
 
     let studentPuzzleChallengeId = null;
-    let studentPuzzleSelection = null;
+
+    async function solvePuzzleProof(challengeId) {
+      if (!challengeId || !crypto?.subtle) throw new Error('PUZZLE_CHECK_UNAVAILABLE');
+      const encoder = new TextEncoder();
+      for (let counter = 0; counter < 1000000; counter++) {
+        const nonce = counter.toString(16);
+        const digest = await crypto.subtle.digest('SHA-256', encoder.encode(challengeId + ':' + nonce));
+        const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+        if (hex.startsWith('000')) return nonce;
+        if (counter % 128 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      throw new Error('PUZZLE_CHECK_UNAVAILABLE');
+    }
 
     async function loadStudentPuzzle() {
       const area = document.getElementById('student-puzzle-area');
       if (!area) return;
       studentPuzzleChallengeId = null;
-      studentPuzzleSelection = null;
-      area.textContent = 'در حال ساخت پازل امن...';
+      area.textContent = 'در حال آماده‌سازی بررسی ضددرخواست خودکار...';
       try {
         const data = await studentApi('student_puzzle_challenge');
-        if (!data.success || !data.challenge_id || !Array.isArray(data.options)) throw new Error('PUZZLE_CREATE_FAILED');
+        if (!data.success || !data.challenge_id || data.difficulty !== 3) throw new Error('PUZZLE_CREATE_FAILED');
         studentPuzzleChallengeId = data.challenge_id;
         const current = document.getElementById('student-puzzle-area');
-        if (!current) return;
-        current.innerHTML = '<div class="mb-3">نمادی را انتخاب کن که دقیقاً با شکل زیر یکسان است:</div>' +
-          '<div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-xl bg-white border-2 border-emerald-300 text-4xl">' + escapeHtml(data.target) + '</div>' +
-          '<div class="grid grid-cols-3 gap-2">' + data.options.map((option,index) =>
-            '<button type="button" onclick="selectStudentPuzzleOption(\'' + option.id + '\')" id="student-puzzle-option-' + option.id + '" class="rounded-xl border-2 border-slate-200 bg-white py-3 text-3xl hover:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400" aria-label="گزینه ' + (index+1) + '">' + escapeHtml(option.symbol) + '</button>'
-          ).join('') + '</div><div id="student-puzzle-status" class="mt-2 text-xs text-slate-500">یک گزینه را انتخاب کن.</div>';
+        if (current) current.textContent = 'هنگام ورود، یک بررسی محاسباتی کوتاه در مرورگر انجام می‌شود.';
       } catch (err) {
         const current = document.getElementById('student-puzzle-area');
-        if (current) current.innerHTML = '<span class="text-rose-700">پازل از سرور دریافت نشد. روی ساخت پازل تازه بزن.</span>';
+        if (current) current.textContent = 'بررسی امنیتی از سرور دریافت نشد. روی ساخت بررسی تازه بزن.';
       }
-    }
-
-    function selectStudentPuzzleOption(optionId) {
-      if (!studentPuzzleChallengeId) return;
-      studentPuzzleSelection = optionId;
-      document.querySelectorAll('[id^="student-puzzle-option-"]').forEach(el => {
-        el.classList.remove('border-emerald-600','bg-emerald-100');
-        el.classList.add('border-slate-200','bg-white');
-      });
-      const selected = document.getElementById('student-puzzle-option-' + optionId);
-      if (selected) {
-        selected.classList.remove('border-slate-200','bg-white');
-        selected.classList.add('border-emerald-600','bg-emerald-100');
-      }
-      const status = document.getElementById('student-puzzle-status');
-      if (status) status.textContent = 'گزینه انتخاب شد.';
     }
 
     async function handleStudentAccountAuth(e) {
@@ -675,10 +665,11 @@
       button.disabled = true; button.textContent = 'در حال بررسی...';
       try {
         const action = studentAuthMode === 'register' ? 'register' : 'login';
-        if (action === 'login' && (!studentPuzzleChallengeId || !studentPuzzleSelection)) throw new Error('PUZZLE_REQUIRED');
+        if (action === 'login' && !studentPuzzleChallengeId) throw new Error('PUZZLE_REQUIRED');
+        const puzzleProof = action === 'login' ? await solvePuzzleProof(studentPuzzleChallengeId) : null;
         const result = await studentApi(action, {
           full_name: fullName, password,
-          ...(action === 'login' ? { challenge_id: studentPuzzleChallengeId, selected_option: studentPuzzleSelection } : {})
+          ...(action === 'login' ? { challenge_id: studentPuzzleChallengeId, selected_option: puzzleProof } : {})
         });
         studentPuzzleChallengeId = null; studentPuzzleSelection = null;
         if (!result.success || !result.account_token || !result.account) throw new Error('ACCOUNT_AUTH_FAILED');
@@ -999,56 +990,26 @@
     async function loadAdminPuzzle() {
       const area = document.getElementById('admin-puzzle-area');
       if (!supabaseClient) {
-        if (area) area.textContent = 'اتصال امن به سرور در دسترس نیست.';
+        if (area) area.textContent = 'اتصال سرور در دسترس نیست.';
         return;
       }
       window.adminPuzzleChallengeId = null;
-      window.adminPuzzleSelection = null;
-      if (area) area.textContent = 'در حال ساخت پازل امن...';
+      if (area) area.textContent = 'در حال آماده‌سازی بررسی ضددرخواست خودکار...';
       try {
         const { data, error } = await supabaseClient.functions.invoke('admin-login-v2', {
           body: { action: 'challenge' },
           headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
         });
-        if (error || !data?.success || !Array.isArray(data.options) || !data.challengeId) {
-          throw new Error('ساخت پازل از سرور انجام نشد.');
+        if (error || !data?.success || data.difficulty !== 3 || !data.challengeId) {
+          throw new Error('ساخت بررسی امنیتی انجام نشد.');
         }
         window.adminPuzzleChallengeId = data.challengeId;
         const currentArea = document.getElementById('admin-puzzle-area');
-        if (!currentArea) return;
-        currentArea.innerHTML = `
-          <div class="mb-3">نمادی را انتخاب کن که دقیقاً با شکل زیر یکسان است:</div>
-          <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-xl bg-white border-2 border-violet-300 text-4xl" aria-label="نماد هدف">${escapeHtml(data.target)}</div>
-          <div class="grid grid-cols-3 gap-2">
-            ${data.options.map((option, index) => `
-              <button type="button" onclick="selectAdminPuzzleOption('${option.id}')" id="admin-puzzle-option-${option.id}"
-                class="rounded-xl border-2 border-slate-200 bg-white py-3 text-3xl hover:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400" aria-label="گزینه ${index + 1}">
-                ${escapeHtml(option.symbol)}
-              </button>
-            `).join('')}
-          </div>
-          <div id="admin-puzzle-status" class="mt-2 text-xs text-slate-500">یک گزینه را لمس کن. هر پازل فقط یک بار قابل استفاده است.</div>
-        `;
+        if (currentArea) currentArea.textContent = 'هنگام ورود، یک بررسی محاسباتی کوتاه در مرورگر انجام می‌شود.';
       } catch (err) {
         const currentArea = document.getElementById('admin-puzzle-area');
-        if (currentArea) currentArea.innerHTML = '<span class="text-rose-700">پازل از سرور دریافت نشد. روی «ساخت پازل تازه» بزن.</span>';
+        if (currentArea) currentArea.textContent = 'بررسی امنیتی از سرور دریافت نشد. روی ساخت بررسی تازه بزن.';
       }
-    }
-
-    function selectAdminPuzzleOption(optionId) {
-      if (!window.adminPuzzleChallengeId) return;
-      window.adminPuzzleSelection = optionId;
-      document.querySelectorAll('[id^="admin-puzzle-option-"]').forEach(el => {
-        el.classList.remove('border-violet-600', 'bg-violet-100');
-        el.classList.add('border-slate-200', 'bg-white');
-      });
-      const selected = document.getElementById('admin-puzzle-option-' + optionId);
-      if (selected) {
-        selected.classList.remove('border-slate-200', 'bg-white');
-        selected.classList.add('border-violet-600', 'bg-violet-100');
-      }
-      const status = document.getElementById('admin-puzzle-status');
-      if (status) status.textContent = 'گزینه انتخاب شد.';
     }
 
     async function handleAdminLogin(e) {
@@ -1057,19 +1018,19 @@
       const code = document.getElementById('adm-code').value;
       const button = document.getElementById('admin-login-submit');
       if (!supabaseClient) return showToast('اتصال Supabase در دسترس نیست.', 'error');
-      if (!window.adminPuzzleChallengeId || !window.adminPuzzleSelection) {
-        showToast('ابتدا یک گزینه از پازل را انتخاب کن.', 'error');
+      if (!window.adminPuzzleChallengeId) {
+        showToast('ابتدا بررسی امنیتی را تازه‌سازی کن.', 'error');
         return;
       }
       button.disabled = true;
       button.textContent = 'در حال بررسی...';
       try {
+        const puzzleProof = await solvePuzzleProof(window.adminPuzzleChallengeId);
         const { data, error } = await supabaseClient.functions.invoke('admin-login-v2', {
-          body: { action: 'login', id, code, challengeId: window.adminPuzzleChallengeId, selectedOption: window.adminPuzzleSelection },
+          body: { action: 'login', id, code, challengeId: window.adminPuzzleChallengeId, selectedOption: puzzleProof },
           headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
         });
         window.adminPuzzleChallengeId = null;
-        window.adminPuzzleSelection = null;
         if (error || !data || data.success !== true || typeof data.token !== 'string') {
           const reason = data?.error;
           if (reason === 'PUZZLE_INCORRECT' || reason === 'PUZZLE_REQUIRED') throw new Error('پاسخ پازل درست نبود یا منقضی شد. پازل تازه ساخته شد.');
