@@ -87,10 +87,57 @@ Deno.serve(async (req: Request) => {
     if (!body || typeof body.action !== "string") return json({ error: "INVALID_REQUEST" }, 400);
 
     if (body.action === "overview") {
-      const tables = ["exams", "yadino_student_attempts", "yadino_issued_certificates", "exam_violations"];
+      const tables = ["exams", "yadino_student_accounts", "yadino_student_attempts", "yadino_issued_certificates", "exam_violations"];
       const pairs = await Promise.all(tables.map(async table =>
         [table, await countRows(supabaseUrl, serviceKey, table)] as const));
       return json({ success: true, counts: Object.fromEntries(pairs) });
+    }
+    if (body.action === "list_students") {
+      const response = await fetch(
+        `${supabaseUrl}/rest/v1/yadino_student_accounts?select=id,student_code,full_name,created_at&order=created_at.desc&limit=500`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: "count=exact" } },
+      );
+      if (!response.ok) return json({ error: "STUDENT_LIST_FAILED" }, 502);
+      const students = await response.json();
+      const count = await countRows(supabaseUrl, serviceKey, "yadino_student_accounts");
+      return json({ success: true, students, count });
+    }
+    if (body.action === "delete_student") {
+      const studentId = typeof body.student_id === "string" ? body.student_id : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(studentId))
+        return json({ error: "INVALID_STUDENT_ID" }, 400);
+      const lookup = await fetch(
+        `${supabaseUrl}/rest/v1/yadino_student_accounts?id=eq.${encodeURIComponent(studentId)}&select=id,student_code,full_name`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
+      );
+      if (!lookup.ok) return json({ error: "STUDENT_LOOKUP_FAILED" }, 502);
+      const rows = await lookup.json();
+      if (!rows.length) return json({ error: "STUDENT_NOT_FOUND" }, 404);
+      // Preserve participant, attempt, answer, and certificate history. Detach the
+      // participant from the login account first; account sessions cascade on delete.
+      const detached = await fetch(
+        `${supabaseUrl}/rest/v1/yadino_participants?account_id=eq.${encodeURIComponent(studentId)}`,
+        { method: "PATCH", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ account_id: null }) },
+      );
+      if (!detached.ok) return json({ error: "STUDENT_UNLINK_FAILED" }, 502);
+      const removed = await fetch(
+        `${supabaseUrl}/rest/v1/yadino_student_accounts?id=eq.${encodeURIComponent(studentId)}`,
+        { method: "DELETE", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: "return=representation" } },
+      );
+      if (!removed.ok) {
+        await fetch(`${supabaseUrl}/rest/v1/yadino_participants?account_id=is.null`, {
+          method: "PATCH", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: studentId }),
+        }).catch(() => undefined);
+        return json({ error: "STUDENT_DELETE_FAILED" }, 502);
+      }
+      const deletedRows = await removed.json().catch(() => []);
+      if (!deletedRows.length) return json({ error: "STUDENT_NOT_FOUND" }, 404);
+      await fetch(`${supabaseUrl}/rest/v1/admin_audit_logs`, {
+        method: "POST", headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ admin_id: adminId, action: "delete_student_account", entity_type: "student_account", entity_id: studentId, details: { student_code: rows[0].student_code } }),
+      }).catch(() => undefined);
+      return json({ success: true, student_code: rows[0].student_code });
     }
     if (body.action === "list_results") {
       const response = await fetch(
