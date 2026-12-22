@@ -222,7 +222,12 @@
       };
       const el = document.createElement('div');
       el.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
-      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span class="flex-1">${message}</span>`;
+      const icon = document.createElement('i');
+      icon.className = `fa-solid ${icons[type] || icons.info} text-base`;
+      const text = document.createElement('span');
+      text.className = 'flex-1';
+      text.textContent = String(message ?? '');
+      el.append(icon, text);
       container.appendChild(el);
       setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(10px)'; setTimeout(() => el.remove(), 300); }, 3800);
     }
