@@ -425,11 +425,17 @@
         badge.innerHTML = `<i class="fa-solid fa-circle-dot text-rose-500"></i><span>اتصال سرور برقرار نیست</span>`;
         return;
       }
+      let connectionTimer;
       try {
-        const { data, error } = await supabaseClient.functions.invoke('student-api', {
+        const request = supabaseClient.functions.invoke('student-api', {
           body: { action: 'list_exams' },
           headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
         });
+        const timeout = new Promise((_, reject) => {
+          connectionTimer = setTimeout(() => reject(new Error('CONNECTION_TIMEOUT')), 10000);
+        });
+        const { data, error } = await Promise.race([request, timeout]);
+        clearTimeout(connectionTimer);
         if (error || !data?.success) throw new Error('API unavailable');
         state.dbConnected = true;
         state.exams = (data.exams || []).map(x => ({
@@ -441,6 +447,7 @@
         badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
         badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>اتصال به سرور یادینو برقرار است</span>`;
       } catch (e) {
+        clearTimeout(connectionTimer);
         state.dbConnected = false;
         state.exams = [];
         badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
