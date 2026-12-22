@@ -1111,11 +1111,25 @@
         });
         adminTurnstileToken = null;
         if (error || !data || data.success !== true || typeof data.token !== 'string') {
-          const reason = data?.error;
-          if (reason === 'CAPTCHA_INVALID' || reason === 'CAPTCHA_REQUIRED') throw new Error('تأیید امنیتی معتبر نیست؛ CAPTCHA را دوباره انجام بده.');
-          if (reason === 'CAPTCHA_NOT_CONFIGURED') throw new Error('تنظیم Secret Key در Supabase هنوز انجام نشده است.');
+          // Supabase FunctionsHttpError keeps the Edge Function response in error.context.
+          // Read a clone so the original response remains untouched.
+          let reason = data?.error || null;
+          if (!reason && error?.context) {
+            try {
+              const response = typeof error.context.clone === 'function' ? error.context.clone() : error.context;
+              const payload = await response.json();
+              reason = payload?.error || null;
+            } catch (_) { /* Keep the safe generic message when no JSON body is available. */ }
+          }
+          if (reason === 'CAPTCHA_INVALID' || reason === 'CAPTCHA_REQUIRED') throw new Error('تأیید امنیتی توسط سرور پذیرفته نشد. CAPTCHA را دوباره انجام بده.');
+          if (reason === 'CAPTCHA_NOT_CONFIGURED') throw new Error('کلید محرمانه CAPTCHA در تنظیمات سرور موجود نیست.');
           if (reason === 'TOO_MANY_LOGIN_ATTEMPTS') throw new Error('تلاش‌های ورود بیش از حد مجاز است. کمی بعد دوباره امتحان کن.');
-          throw new Error('ورود تأیید نشد. شناسه، کد و CAPTCHA را بررسی کن.');
+          if (reason === 'INVALID_CREDENTIALS') throw new Error('شناسه مدیر یا کد ورود نادرست است.');
+          if (reason === 'ORIGIN_NOT_ALLOWED') throw new Error('آدرس سایت در تنظیمات امنیتی ورود مجاز نیست.');
+          if (reason === 'SERVER_CONFIGURATION_ERROR') throw new Error('تنظیمات محرمانه سرور کامل نیست؛ مدیر سرور باید آن را بررسی کند.');
+          if (reason === 'LOGIN_RATE_LIMIT_UNAVAILABLE') throw new Error('سرویس محدودسازی تلاش‌های ورود موقتاً در دسترس نیست.');
+          if (reason === 'INTERNAL_SERVER_ERROR') throw new Error('سرور هنگام ورود با خطای داخلی روبه‌رو شد.');
+          throw new Error('ارتباط با سرویس ورود ناموفق بود. لطفاً اتصال را بررسی و دوباره تلاش کن.');
         }
         state.adminSession = { token: data.token, expiresAt: Date.now() + Number(data.expiresIn || 900) * 1000, role: 'admin' };
         const check = await callAdminApi('overview');
