@@ -29,7 +29,7 @@
     };
   </script>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
@@ -1525,24 +1525,47 @@
       `;
     }
 
+    function safeCertNumber(value, fallback, min, max) {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+    }
+
+    function safeCertColor(value, fallback) {
+      return typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value) ? value : fallback;
+    }
+
     function getCertCanvasStyle() {
-      const bg = state.certTemplate.bgImage
-        ? `background-image:url('${state.certTemplate.bgImage.replace(/'/g, "%27")}');`
-        : '';
-      return `border-color:${state.certTemplate.borderColor};${bg}`;
+      const borderColor = safeCertColor(state.certTemplate.borderColor, '#6D28D9');
+      const rawBg = typeof state.certTemplate.bgImage === 'string' ? state.certTemplate.bgImage : '';
+      let safeBg = '';
+      if (/^data:image\\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(rawBg)) {
+        safeBg = rawBg;
+      } else {
+        try {
+          const parsed = new URL(rawBg);
+          if (parsed.protocol === 'https:') safeBg = parsed.href;
+        } catch { /* Ignore invalid background URLs. */ }
+      }
+      const bg = safeBg ? `background-image:url("${safeBg.replace(/[\\\"\\\\()\\r\\n]/g, '')}");` : '';
+      return `border-color:${borderColor};${bg}`;
     }
 
     function buildCertInnerHTML(cert, isEditor = false) {
       const els = state.certTemplate.elements;
       const cls = (k) => `cert-element ${isEditor && selectedDesignerEl === k ? 'selected' : ''}`;
+      const styleFor = (key, fallbackColor) => {
+        const item = els[key];
+        return `left:${safeCertNumber(item.x, 50, 0, 100)}%;top:${safeCertNumber(item.y, 50, 0, 100)}%;width:${safeCertNumber(item.w, 50, 1, 100)}%;font-size:${safeCertNumber(item.fontSize, 16, 8, 72)}px;color:${safeCertColor(item.color, fallbackColor)};`;
+      };
       const dateText = `تاریخ صدور: ${formatFaDate(cert.issuedAt)}`;
+      const titleText = els.title.text || state.certTemplate.title;
       return `
-        <div data-key="title" class="${cls('title')} font-black text-center" style="left:${els.title.x}%;top:${els.title.y}%;width:${els.title.w}%;font-size:${els.title.fontSize}px;color:${els.title.color};">${els.title.text || state.certTemplate.title}</div>
-        <div data-key="studentName" class="${cls('studentName')} font-extrabold text-center" style="left:${els.studentName.x}%;top:${els.studentName.y}%;width:${els.studentName.w}%;font-size:${els.studentName.fontSize}px;color:${els.studentName.color};">${cert.studentName}</div>
-        <div data-key="courseName" class="${cls('courseName')} font-bold text-center" style="left:${els.courseName.x}%;top:${els.courseName.y}%;width:${els.courseName.w}%;font-size:${els.courseName.fontSize}px;color:${els.courseName.color};">${cert.courseName}</div>
-        <div data-key="certNumber" class="${cls('certNumber')} font-mono text-center" style="left:${els.certNumber.x}%;top:${els.certNumber.y}%;width:${els.certNumber.w}%;font-size:${els.certNumber.fontSize}px;color:${els.certNumber.color};">${cert.certificateNumber}</div>
-        <div data-key="issueDate" class="${cls('issueDate')} font-bold text-center" style="left:${els.issueDate.x}%;top:${els.issueDate.y}%;width:${els.issueDate.w}%;font-size:${els.issueDate.fontSize}px;color:${els.issueDate.color};">${dateText}</div>
-        <div data-key="qr" class="${cls('qr')} bg-white p-1 border rounded-lg" style="left:${els.qr.x}%;top:${els.qr.y}%;width:${els.qr.w}%;aspect-ratio:1/1;" id="cert-qr-slot"></div>
+        <div data-key="title" class="${cls('title')} font-black text-center" style="${styleFor('title', '#6D28D9')}">${escapeHtml(titleText)}</div>
+        <div data-key="studentName" class="${cls('studentName')} font-extrabold text-center" style="${styleFor('studentName', '#0F172A')}">${escapeHtml(cert.studentName)}</div>
+        <div data-key="courseName" class="${cls('courseName')} font-bold text-center" style="${styleFor('courseName', '#059669')}">${escapeHtml(cert.courseName)}</div>
+        <div data-key="certNumber" class="${cls('certNumber')} font-mono text-center" style="${styleFor('certNumber', '#475569')}">${escapeHtml(cert.certificateNumber)}</div>
+        <div data-key="issueDate" class="${cls('issueDate')} font-bold text-center" style="${styleFor('issueDate', '#475569')}">${escapeHtml(dateText)}</div>
+        <div data-key="qr" class="${cls('qr')} bg-white p-1 border rounded-lg" style="left:${safeCertNumber(els.qr.x, 82, 0, 100)}%;top:${safeCertNumber(els.qr.y, 78, 0, 100)}%;width:${safeCertNumber(els.qr.w, 15, 1, 100)}%;aspect-ratio:1/1;" id="cert-qr-slot"></div>
       `;
     }
 
