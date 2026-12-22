@@ -1615,7 +1615,7 @@
     window.addEventListener('online', () => document.getElementById('offline-banner').classList.add('hidden'));
     window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
 
-    window.onload = async function () {
+    document.addEventListener('DOMContentLoaded', async function () {
       await checkSupabaseConnection();
       const token = new URLSearchParams(window.location.search).get('token');
       if (token) {
@@ -1646,7 +1646,7 @@
       }
       if (state.studentAccount) navigate('student-dashboard');
       else render();
-    };
+    });
   </script>
 </body>
 </html>
