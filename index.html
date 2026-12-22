@@ -29,7 +29,7 @@
     };
   </script>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
@@ -671,7 +671,7 @@
           full_name: fullName, password,
           ...(action === 'login' ? { challenge_id: studentPuzzleChallengeId, selected_option: puzzleProof } : {})
         });
-        studentPuzzleChallengeId = null; studentPuzzleSelection = null;
+        studentPuzzleChallengeId = null;
         if (!result.success || !result.account_token || !result.account) throw new Error('ACCOUNT_AUTH_FAILED');
         state.studentAccount = { ...result.account, account_token: result.account_token, expires_at: result.expires_at };
         localStorage.setItem('yadino_student_account', JSON.stringify(state.studentAccount));
