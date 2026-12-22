@@ -148,7 +148,7 @@
         <button onclick="navigate('verify')" class="px-3.5 py-2 rounded-xl text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">
           <i class="fa-solid fa-qrcode ml-1.5"></i>استعلام گواهی
         </button>
-        <button onclick="navigate(state.studentAccount ? 'student-dashboard' : 'student-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-emerald shadow-sm">
+        <button onclick="openStudentArea()" class="px-4 py-2 rounded-xl text-sm font-bold btn-emerald shadow-sm">
           <i class="fa-solid fa-user-graduate ml-1.5"></i>ورود دانش‌آموزان
         </button>
         <button onclick="navigate('admin-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-primary shadow-sm">
@@ -563,6 +563,39 @@
       }
     }
 
+    async function openStudentArea() {
+      // Restore the existing student account before deciding whether login is needed.
+      if (!state.studentAccount) {
+        try {
+          const saved = localStorage.getItem('yadino_student_account');
+          if (saved) state.studentAccount = JSON.parse(saved);
+        } catch {
+          state.studentAccount = null;
+        }
+      }
+
+      const accountToken = state.studentAccount?.account_token;
+      if (accountToken) {
+        try {
+          const dashboard = await studentApi('dashboard', { account_token: accountToken });
+          state.studentDashboardData = mapStudentDashboard(dashboard);
+          navigate('student-dashboard');
+          return;
+        } catch (err) {
+          // Only clear a stored login after the server rejects it; temporary network
+          // failures should not silently sign the student out.
+          if (['INVALID_ACCOUNT_TOKEN','ACCOUNT_SESSION_EXPIRED','UNAUTHORIZED'].includes(err.message)) {
+            state.studentAccount = null;
+            localStorage.removeItem('yadino_student_account');
+          } else {
+            showToast('ارتباط با سرور برقرار نشد؛ حساب شما حذف نشده است. دوباره تلاش کنید.', 'error');
+            return;
+          }
+        }
+      }
+      navigate('student-login');
+    }
+
     function navigate(view, params = {}) {
       if (state.currentView === 'exam-live' && view !== 'exam-live') {
         detachAntiCheatListeners();
@@ -624,7 +657,7 @@
             <h1 class="text-3xl sm:text-5xl font-black leading-tight mb-4">برگزاری امن آزمون و صدور آنی گواهی با <span class="text-emerald-300">یادینو</span></h1>
             <p class="text-brand-100 text-base sm:text-lg max-w-2xl mb-7">ورود بدون ایمیل با کد اختصاصی یک‌بارمصرف، زمان‌بندی دقیق آزمون و گواهی‌نامه مجهز به QR Code.</p>
             <div class="flex flex-wrap gap-3">
-              <button onclick="navigate('student-login')" class="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold">ورود دانش‌آموز به آزمون</button>
+              <button onclick="openStudentArea()" class="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold">ورود دانش‌آموز به آزمون</button>
               <button onclick="navigate('verify')" class="px-7 py-3.5 rounded-2xl bg-white text-brand-800 hover:bg-brand-50 font-extrabold">استعلام گواهی</button>
               <button onclick="navigate('admin-login')" class="px-6 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold">ورود مدیر</button>
             </div>
