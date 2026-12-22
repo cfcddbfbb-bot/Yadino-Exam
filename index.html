@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script defer src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -29,9 +29,9 @@
     };
   </script>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <style>
@@ -185,13 +185,18 @@
     }
 
     let supabaseClient = null;
-    try {
-      if (window.supabase && typeof window.supabase.createClient === 'function') {
-        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    function initializeSupabaseClient() {
+      if (supabaseClient) return supabaseClient;
+      try {
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+      } catch (err) {
+        console.warn('Supabase init warning:', err);
       }
-    } catch (err) {
-      console.warn('Supabase init warning:', err);
+      return supabaseClient;
     }
+    initializeSupabaseClient();
 
     let studentTurnstileWidgetId = null;
     let studentTurnstileToken = null;
@@ -1635,6 +1640,7 @@
     window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
 
     async function startYadinoApp() {
+      initializeSupabaseClient();
       const token = new URLSearchParams(window.location.search).get('token');
       if (token) {
         state.pendingVerifyToken = token;
