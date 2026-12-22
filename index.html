@@ -1622,13 +1622,21 @@
     window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
 
     async function startYadinoApp() {
-      await checkSupabaseConnection();
       const token = new URLSearchParams(window.location.search).get('token');
       if (token) {
         state.pendingVerifyToken = token;
         navigate('verify');
+        checkSupabaseConnection().then(() => {
+          if (state.currentView === 'verify') render();
+        });
         return;
       }
+
+      // Show the home screen immediately; network availability must never block the UI.
+      render();
+      checkSupabaseConnection().then(() => {
+        if (state.currentView === 'home') render();
+      });
       try {
         const saved = localStorage.getItem('yadino_student_account');
         if (saved) {
