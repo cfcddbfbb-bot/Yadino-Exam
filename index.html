@@ -1070,7 +1070,7 @@
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
-        '<div class="mt-2"><button onclick="downloadCertificateImage(\\'' + cert.id + '\\')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
+        '<div class="mt-2"><button onclick="downloadCertificateImage(\' + cert.id + '\')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
         const att = myAttempts.find(a => a.examId === exam.id);
