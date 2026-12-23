@@ -489,6 +489,7 @@
     }
 
     let state = loadState();
+    const ADMIN_SESSION_STORAGE_KEY = 'yadino_admin_session';
     let studentAuthMode = 'login';
     try {
       const sessionRaw = sessionStorage.getItem('yadino_student_session');
@@ -510,6 +511,41 @@
       state.activeAttempt = null;
       state.questions = [];
       try { sessionStorage.removeItem('yadino_exam_recovery'); } catch {}
+    }
+
+    function restoreStoredAdminSession() {
+      try {
+        const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved.token !== 'string' || !saved.token ||
+            !Number.isFinite(Number(saved.expiresAt)) || Date.now() >= Number(saved.expiresAt)) {
+          localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+          return false;
+        }
+        state.adminSession = { token: saved.token, expiresAt: Number(saved.expiresAt), role: 'admin' };
+        return true;
+      } catch (_) {
+        localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+        state.adminSession = null;
+        return false;
+      }
+    }
+
+    async function restoreAdminSession() {
+      if (!restoreStoredAdminSession()) return false;
+      const check = await callAdminApi('overview');
+      if (check.error || !check.data?.success) {
+        // Keep a possibly valid session if the network is temporarily unavailable.
+        if (check.error?.context?.status === 401 || check.data?.error === 'UNAUTHORIZED') {
+          state.adminSession = null;
+          localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+        }
+        return false;
+      }
+      state.adminOverview = check.data.counts || null;
+      state.currentView = 'admin';
+      return true;
     }
 
     function saveState() {
@@ -1349,7 +1385,8 @@
           if (reason === 'INTERNAL_SERVER_ERROR') throw new Error('سرور هنگام ورود با خطای داخلی روبه‌رو شد.');
           throw new Error('ارتباط با سرویس ورود ناموفق بود. لطفاً اتصال را بررسی و دوباره تلاش کن.');
         }
-        state.adminSession = { token: data.token, expiresAt: Date.now() + Number(data.expiresIn || 900) * 1000, role: 'admin' };
+        state.adminSession = { token: data.token, expiresAt: Date.now() + Number(data.expiresIn || 86400) * 1000, role: 'admin' };
+        localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(state.adminSession));
         const check = await callAdminApi('overview');
         if (check.error) {
           showToast('ورود تأیید شد؛ اما API مدیریت هنوز نیاز به تنظیم یا انتشار دارد.', 'warning');
@@ -1361,6 +1398,7 @@
         await loadAdminExams();
       } catch (err) {
         state.adminSession = null;
+        localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
         showToast(err.message || 'ورود مدیر انجام نشد.', 'error');
         await loadAdminPuzzle();
       } finally {
@@ -1388,6 +1426,7 @@
     async function callAdminApi(action, payload = {}) {
       if (!state.adminSession?.token || Date.now() >= state.adminSession.expiresAt) {
         state.adminSession = null;
+        localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
         return { error: new Error('نشست مدیر منقضی شده است.') };
       }
       const { data, error } = await supabaseClient.functions.invoke('admin-api', {
@@ -1399,6 +1438,7 @@
 
     async function logoutAdmin() {
       state.adminSession = null;
+      localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
       state.adminOverview = null;
       navigate('home');
     }
@@ -2044,12 +2084,21 @@
         return;
       }
 
-      // Show the home screen immediately; network availability must never block the UI.
+      // Restore a valid admin session for up to 24 hours; the server verifies its signed token.
+      // The home screen remains available while the session check runs.
       render();
+      const adminRestore = restoreAdminSession().then(async restored => {
+        if (restored && state.currentView === 'home') {
+          navigate('admin');
+          await loadAdminExams();
+        }
+        return restored;
+      }).catch(() => false);
       checkSupabaseConnection().then(() => {
         if (state.currentView === 'home') render();
       });
       try {
+        if (await adminRestore) return;
         const saved = localStorage.getItem('yadino_student_account');
         if (saved) {
           state.studentAccount = JSON.parse(saved);
