@@ -435,6 +435,8 @@
       selectedExamId: null,
       activeAttempt: null,
       pendingVerifyToken: '',
+      // Keep QR verification output when the verify view is rendered again.
+      verifyResultHtml: '',
       certTemplate: {
         title: 'گواهی‌نامه پایان دوره',
         borderColor: '#6D28D9',
@@ -1068,7 +1070,6 @@
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
-        '<div class="flex flex-wrap gap-2 mt-2"><button onclick="printCertificateById(\'' + cert.id + '\')" class="px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button>' +
         '<button onclick="downloadCertificateImage(\'' + cert.id + '\')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
@@ -1253,7 +1254,7 @@
               <input id="verify-input" type="text" dir="ltr" required placeholder="شناسه عمومی یا شماره گواهی" class="flex-1 px-4 py-3 rounded-xl border font-mono text-center uppercase" />
               <button class="px-6 py-3 rounded-xl btn-emerald font-bold text-sm">استعلام</button>
             </form>
-            <div id="verify-result-box"></div>
+            <div id="verify-result-box">${state.verifyResultHtml || ''}</div>
           </div>
         </section>
       `;
@@ -1276,14 +1277,16 @@
       if (!q) return;
       try {
         const data = await studentApi('verify_certificate', { public_token:q });
-        if (!data.found) return box.innerHTML='<div class="p-4 rounded-xl bg-slate-100 font-bold">گواهی پیدا نشد</div>';
+        if (!data.found) { state.verifyResultHtml='<div class="p-4 rounded-xl bg-slate-100 font-bold">گواهی پیدا نشد</div>'; box.innerHTML=state.verifyResultHtml; return; }
         const dateStr=data.issued_at?` — تاریخ صدور: ${formatFaDate(data.issued_at)}`:'';
         const content=`${escapeHtml(data.student_name||'')} (${escapeHtml(data.course_name||'')})${dateStr}`;
-        box.innerHTML=data.valid
+        state.verifyResultHtml=data.valid
           ? `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">گواهی معتبر است — ${content}</div>`
           : `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">این گواهی باطل شده است — ${content}</div>`;
+        box.innerHTML=state.verifyResultHtml;
       } catch(err) {
-        box.innerHTML='<div class="p-4 rounded-xl bg-slate-100 font-bold">استعلام از سرور انجام نشد. کد QR یا شناسه عمومی گواهی را وارد کنید.</div>';
+        state.verifyResultHtml='<div class="p-4 rounded-xl bg-slate-100 font-bold">استعلام از سرور انجام نشد. کد QR یا شناسه عمومی گواهی را وارد کنید.</div>';
+        box.innerHTML=state.verifyResultHtml;
       }
     }
 
@@ -1926,7 +1929,6 @@
                   <input type="color" value="${safeCertColor(el.color, '#0F172A')}" onchange="state.certTemplate.elements[selectedDesignerEl].color=this.value; saveState(); render();" class="mt-1 w-full h-10 rounded-xl border" />
                 </label>
               </div>
-              <button type="button" onclick="printCertificateById(state.certificates[0]?.id || 'cert-demo-1')" class="w-full py-2.5 rounded-xl btn-emerald font-bold text-xs">پیش‌نمایش چاپ / PDF</button>
             </div>
           </div>
 
