@@ -1504,7 +1504,7 @@
     async function adminDeleteStudent(studentId) {
       const student = state.adminStudents.find(x => x.id === studentId);
       if (!student) return showToast('دانش‌آموز موردنظر پیدا نشد.', 'error');
-      const ok = await showConfirm('حذف حساب دانش‌آموز', `حساب «${escapeHtml(student.full_name)}» حذف شود؟ دسترسی ورود لغو می‌شود، اما سوابق آزمون و گواهی‌ها حفظ خواهند شد.`);
+      const ok = await showConfirm('حذف حساب دانش‌آموز', `حساب «${student.full_name}» حذف شود؟ دسترسی ورود لغو می‌شود، اما سوابق آزمون و گواهی‌ها حفظ خواهند شد.`);
       if (!ok) return;
       const result = await callAdminApi('delete_student', { student_id: studentId });
       if (result.error || !result.data?.success) return showToast('حذف حساب انجام نشد.', 'error');
