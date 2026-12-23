@@ -1792,25 +1792,23 @@
               throw new Error('IMAGE_TOO_LARGE');
             }
 
-            const previous = state.certTemplate.bgImage;
-            // Keep the image in IndexedDB; localStorage is reserved for small application state.
+            // Apply the image to the live preview immediately. Persistence must not block rendering.
+            state.certTemplate.bgImage = compressed;
+            input.value = '';
+            render();
+
+            // Persist the full image in IndexedDB, then store only its marker in localStorage.
             putCertBackground(compressed).then(() => {
-              state.certTemplate.bgImage = compressed;
               saveState();
               let saved = null;
               try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch {}
               if (saved?.certTemplate?.bgImage !== CERT_BG_MARKER) {
-                state.certTemplate.bgImage = previous;
                 throw new Error('STORAGE_FAILED');
               }
-              input.value = '';
-              render();
-              showToast('عکس قالب ذخیره و روی پیش‌نمایش گواهی اعمال شد.', 'success');
+              showToast('عکس قالب روی پیش‌نمایش اعمال و ذخیره شد.', 'success');
             }).catch(error => {
-              state.certTemplate.bgImage = previous;
-              console.warn('Certificate template IndexedDB error:', error);
-              showToast('ذخیره عکس در حافظه مرورگر انجام نشد؛ فضای مرورگر یا دسترسی سایت را بررسی کنید.', 'error');
-              input.value = '';
+              console.warn('Certificate template IndexedDB persistence failed:', error);
+              showToast('عکس در پیش‌نمایش اعمال شد، اما ذخیره دائمی آن ناموفق بود. دسترسی حافظه مرورگر را بررسی کنید.', 'warning');
             });
           } catch (error) {
             console.warn('Certificate template image error:', error);
