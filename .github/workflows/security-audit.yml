@@ -11,6 +11,16 @@ jobs:
     steps:
       - name: دریافت کد مخزن
         uses: actions/checkout@v4
+
+      - name: آماده‌سازی Node.js برای ساخت CSS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: ساخت CSS محلی Tailwind
+        run: |
+          mkdir -p css
+          npx --yes tailwindcss@3.4.17 --config ./tailwind.config.cjs --input ./src/tailwind.css --output ./css/tailwind.css --minify
       - name: بررسی ساختار JavaScript
         run: node --check js/app.js
       - name: اجرای کنترل‌های پایه امنیتی
