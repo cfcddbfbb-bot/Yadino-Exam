@@ -1474,10 +1474,20 @@
     }
 
     async function logoutAdmin() {
+      let serverRevoked = false;
+      try {
+        const result = await callAdminApi('logout');
+        serverRevoked = !result.error && result.data?.success === true;
+      } catch (_) { /* Always clear this browser even if the network is unavailable. */ }
       state.adminSession = null;
       localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
       state.adminOverview = null;
       navigate('home');
+      if (serverRevoked) {
+        showToast('نشست مدیر در سرور باطل شد و از این مرورگر خارج شدید.', 'success');
+      } else {
+        showToast('از این مرورگر خارج شدید؛ اما لغو نشست در سرور تأیید نشد و ممکن است تا پایان اعتبار باقی بماند.', 'warning');
+      }
     }
 
     function renderAdminPanel() {
