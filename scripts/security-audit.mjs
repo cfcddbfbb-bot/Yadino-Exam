@@ -15,7 +15,7 @@ const studentDashboard = app.slice(dashboardStart, dashboardEnd);
 assert.ok(studentDashboard.includes("escapeHtml(cert.id)"), 'Certificate DOM identifiers must be HTML-escaped.');
 assert.ok(studentDashboard.includes("escapeHtml(String(att.score ?? '—'))"), 'Student scores must be HTML-escaped before insertion.');
 assert.ok(app.includes('Do not persist the admin bearer token in localStorage/sessionStorage.'), 'Admin bearer tokens must remain memory-only.');
-assert.ok(!/localStorage\\.setItem\\(ADMIN_SESSION_STORAGE_KEY/.test(app), 'Admin bearer tokens must never be written to localStorage.');
+assert.ok(!/localStorage\.setItem\(ADMIN_SESSION_STORAGE_KEY/.test(app), 'Admin bearer tokens must never be written to localStorage.');
 
 const cssPath = 'css/tailwind.css';
 assert.ok(existsSync(cssPath), 'Compiled Tailwind CSS must be generated before deployment.');
