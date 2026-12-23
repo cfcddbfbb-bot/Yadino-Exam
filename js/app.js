@@ -582,6 +582,21 @@
       }
     });
 
+    document.addEventListener('submit', event => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || !form.dataset.yadinoSubmit) return;
+      event.preventDefault();
+      switch (form.dataset.yadinoSubmit) {
+        case 'student-auth': handleStudentAccountAuth(event); break;
+        case 'student-password': handleStudentPasswordChange(event); break;
+        case 'certificate-verify': handleVerifyCert(event); break;
+        case 'admin-login': handleAdminLogin(event); break;
+        case 'admin-create-exam': adminCreateExam(event); break;
+        case 'admin-create-question': adminCreateQuestion(event); break;
+        case 'admin-generate-codes': adminGenerateCodes(event); break;
+      }
+    });
+
     function render() {
       const root = document.getElementById('app-root');
       if (!root) return;
@@ -670,7 +685,7 @@
         '<div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">' +
         '<button type="button" onclick="studentAuthMode=\'login\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (!isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ورود</button>' +
         '<button type="button" onclick="studentAuthMode=\'register\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
-        '<form onsubmit="handleStudentAccountAuth(event)" class="space-y-4">' +
+        '<form data-yadino-submit="student-auth" class="space-y-4">' +
         '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="' + (isRegister ? '12' : '8') + '" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="' + (isRegister ? 'حداقل ۱۲ نویسه؛ رمز تکراری یا افشاشده پذیرفته نمی‌شود' : 'رمز عبور حساب شما') + '" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div><div id="student-turnstile-widget" class="flex justify-center"></div><div id="student-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div><button type="button" onclick="loadStudentPuzzle()" class="text-xs font-bold text-emerald-700 underline">بارگذاری دوباره CAPTCHA</button></div>' +
@@ -905,7 +920,7 @@
         '<div class="text-xs text-slate-500 mb-3">تعداد گواهی‌ها: ' + myCerts.length + '</div>' + certHtml + '</div></div>' +
         '<div class="glass-card rounded-2xl p-5 space-y-3"><h3 class="font-black text-lg">امنیت حساب</h3>' +
         '<p class="text-xs text-slate-500">برای تغییر رمز، رمز فعلی را تأیید کنید. رمز جدید باید حداقل ۱۲ نویسه داشته باشد و در فهرست رمزهای افشاشده نباشد.</p>' +
-        '<form onsubmit="handleStudentPasswordChange(event)" class="grid md:grid-cols-3 gap-3">' +
+        '<form data-yadino-submit="student-password" class="grid md:grid-cols-3 gap-3">' +
         '<label class="block text-sm font-bold text-slate-700">رمز فعلی<input id="stu-current-password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<label class="block text-sm font-bold text-slate-700">رمز جدید<input id="stu-new-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<label class="block text-sm font-bold text-slate-700">تکرار رمز جدید<input id="stu-confirm-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
@@ -1065,7 +1080,7 @@
         <section class="max-w-xl mx-auto px-4 py-12">
           <div class="glass-card rounded-3xl p-8 text-center">
             <h2 class="text-2xl font-black mb-4">استعلام گواهی‌نامه</h2>
-            <form onsubmit="handleVerifyCert(event)" class="flex gap-2 mb-5">
+            <form data-yadino-submit="certificate-verify" class="flex gap-2 mb-5">
               <input id="verify-input" type="text" dir="ltr" required placeholder="شناسه عمومی یا شماره گواهی" class="flex-1 px-4 py-3 rounded-xl border font-mono text-center uppercase" />
               <button class="px-6 py-3 rounded-xl btn-emerald font-bold text-sm">استعلام</button>
             </form>
@@ -1123,7 +1138,7 @@
           <div class="glass-card rounded-3xl p-8">
             <h2 class="text-2xl font-black text-center mb-2">ورود مدیر</h2>
             <p class="text-xs text-slate-500 text-center mb-5">ورود امن با شناسه مدیر، کد اختصاصی و پازل تصویری</p>
-            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+            <form data-yadino-submit="admin-login" class="space-y-4">
               <input id="adm-id" type="text" dir="ltr" required autocomplete="username" placeholder="شناسه مدیر" class="w-full px-4 py-3 rounded-xl border text-sm" />
               <input id="adm-code" type="password" dir="ltr" required autocomplete="current-password" placeholder="کد ورود مدیر" class="w-full px-4 py-3 rounded-xl border text-sm" />
               <div class="rounded-2xl border border-violet-200 bg-violet-50 p-4 space-y-3">
@@ -1390,7 +1405,7 @@
       }, 0);
       return `
         <div class="space-y-6">
-          <form onsubmit="adminCreateExam(event)" class="glass-card rounded-2xl p-6 grid md:grid-cols-2 gap-4">
+          <form data-yadino-submit="admin-create-exam" class="glass-card rounded-2xl p-6 grid md:grid-cols-2 gap-4">
             <div class="md:col-span-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-6 text-sky-900">
               <strong>زمان‌بندی آزمون:</strong> تاریخ و ساعت شروع و پایان بر اساس منطقه زمانی همین دستگاه مدیر ثبت می‌شود
               (<span id="exam-timezone-label"></span>). زمان پایان دقیقاً مرز بسته‌شدن آزمون است؛ در همان لحظه شروع آزمون جدید مجاز نیست.
@@ -1446,7 +1461,7 @@
             </label>
             ${activeExams.length ? '' : '<p class="text-sm text-amber-700">ابتدا یک آزمون فعال بسازید.</p>'}
           </div>
-          <form onsubmit="adminCreateQuestion(event)" class="glass-card rounded-2xl p-5 space-y-3">
+          <form data-yadino-submit="admin-create-question" class="glass-card rounded-2xl p-5 space-y-3">
             <h4 class="font-extrabold">افزودن سؤال چهارگزینه‌ای یا چندگزینه‌ای</h4>
             <textarea id="question-text" required maxlength="5000" rows="3" placeholder="متن سؤال را بنویسید" class="w-full px-3 py-3 rounded-xl border text-sm"></textarea>
             <div class="grid sm:grid-cols-2 gap-3">
@@ -1610,7 +1625,7 @@
     function renderAdminCodes() {
       return `
         <div class="glass-card rounded-2xl p-6 space-y-4">
-          <form onsubmit="adminGenerateCodes(event)" class="flex flex-wrap gap-3 items-end">
+          <form data-yadino-submit="admin-generate-codes" class="flex flex-wrap gap-3 items-end">
             <select id="gen-exam" class="px-3 py-2.5 rounded-xl border text-sm">${state.exams.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}</select>
             <input id="gen-count" type="number" min="1" max="100" value="5" class="w-28 px-3 py-2.5 rounded-xl border text-sm" />
             <button class="px-6 py-2.5 rounded-xl btn-primary font-bold text-sm">تولید کد</button>
