@@ -1923,7 +1923,7 @@
     function getCertBackgroundMarkup() {
       const rawBg = typeof state.certTemplate.bgImage === 'string' ? state.certTemplate.bgImage : '';
       let safeBg = '';
-      if (/^data:image\\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(rawBg)) {
+      if (/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(rawBg)) {
         safeBg = rawBg;
       } else {
         try {
