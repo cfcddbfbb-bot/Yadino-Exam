@@ -1200,6 +1200,8 @@
           if (reason === 'CAPTCHA_NOT_CONFIGURED') throw new Error('کلید محرمانه CAPTCHA در تنظیمات سرور موجود نیست.');
           if (reason === 'TOO_MANY_LOGIN_ATTEMPTS') throw new Error('تلاش‌های ورود بیش از حد مجاز است. کمی بعد دوباره امتحان کن.');
           if (reason === 'INVALID_CREDENTIALS') throw new Error('شناسه مدیر یا کد ورود نادرست است.');
+          if (reason === 'ADMIN_PASSWORD_PWNED') throw new Error('رمز مدیر در فهرست رمزهای افشاشده پیدا شد؛ رمز ورود مدیر باید از تنظیمات محرمانه سرور تغییر کند.');
+          if (reason === 'PASSWORD_CHECK_UNAVAILABLE') throw new Error('سرویس بررسی رمز افشاشده موقتاً در دسترس نیست؛ برای امنیت ورود متوقف شد.');
           if (reason === 'ORIGIN_NOT_ALLOWED') throw new Error('آدرس سایت در تنظیمات امنیتی ورود مجاز نیست.');
           if (reason === 'SERVER_CONFIGURATION_ERROR') throw new Error('تنظیمات محرمانه سرور کامل نیست؛ مدیر سرور باید آن را بررسی کند.');
           if (reason === 'LOGIN_RATE_LIMIT_UNAVAILABLE') throw new Error('سرویس محدودسازی تلاش‌های ورود موقتاً در دسترس نیست.');
