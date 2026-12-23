@@ -639,6 +639,8 @@
         case 'download-codes-csv':
           downloadCSV('yadino-codes.csv', ['code', 'exam_id'], lastGeneratedRawCodes.map(code => [code.raw, code.examId]));
           break;
+        case 'admin-delete-student': adminDeleteStudent(control.dataset.studentId); break;
+        case 'admin-revoke-certificate': adminRevokeCertificate(control.dataset.certificateId); break;
         case 'certificate-background-delete':
           state.certTemplate.bgImage = '';
           deleteCertBackground().catch(error => console.warn(error));
@@ -1423,7 +1425,7 @@
       const students = Array.isArray(state.adminStudents) ? state.adminStudents : [];
       return `<div class="glass-card rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">مدیریت دانش‌آموزان</h3><p class="text-xs text-slate-500 mt-1">تعداد حساب‌های ثبت‌شده: <b class="text-brand-700">${escapeHtml(String(state.adminOverview?.yadino_student_accounts ?? students.length))}</b></p></div><button data-yadino-action="admin-students-refresh" class="px-4 py-2 rounded-xl btn-primary text-xs font-bold">به‌روزرسانی فهرست</button></div>
-        <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${escapeHtml(formatFaDate(student.created_at))}</div></div><button onclick="adminDeleteStudent(${escapeJsArg(student.id)})" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
+        <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${escapeHtml(formatFaDate(student.created_at))}</div></div><button data-yadino-action="admin-delete-student" data-student-id="${escapeHtml(student.id)}" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
         <p class="text-xs text-slate-500 leading-6">حذف حساب، دسترسی ورود دانش‌آموز را لغو می‌کند؛ سوابق آزمون‌ها و گواهی‌های قبلی برای حفظ گزارش‌ها باقی می‌مانند.</p>
       </div>`;
     }
@@ -1467,7 +1469,7 @@
         <div class="text-xs text-slate-600">وضعیت: ${row.status==='submitted'?'ارسال‌شده':row.status==='in_progress'?'در حال آزمون':escapeHtml(row.status)} | نمره: ${row.score==null?'—':escapeHtml(String(row.score))+'%'} | ${row.passed?'قبول':'قبول نشده'}</div>
         <div class="text-xs text-slate-500">تاریخ شروع: ${escapeHtml(formatFaDate(row.started_at))} | تخلفات ثبت‌شده: ${escapeHtml(String(row.violation_count||0))}</div>
         ${row.violations?.length ? `<div class="mt-2 text-xs text-amber-800">جزئیات: ${row.violations.map(v => escapeHtml(v.violation_type)).join('، ')}</div>` : ''}
-        ${cert ? `<div class="text-xs font-mono">گواهی: ${escapeHtml(cert.certificate_number)} — ${cert.status==='valid'?'معتبر':'باطل‌شده'}</div>${cert.status==='valid'? `<button onclick="adminRevokeCertificate(${escapeJsArg(cert.id)})" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">ابطال گواهی</button>`:''}` : '<div class="text-xs text-slate-500">گواهی صادر نشده است.</div>'}
+        ${cert ? `<div class="text-xs font-mono">گواهی: ${escapeHtml(cert.certificate_number)} — ${cert.status==='valid'?'معتبر':'باطل‌شده'}</div>${cert.status==='valid'? `<button data-yadino-action="admin-revoke-certificate" data-certificate-id="${escapeHtml(cert.id)}" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">ابطال گواهی</button>`:''}` : '<div class="text-xs text-slate-500">گواهی صادر نشده است.</div>'}
       </article>`;
     }
 

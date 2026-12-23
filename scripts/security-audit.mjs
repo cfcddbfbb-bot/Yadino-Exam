@@ -9,7 +9,7 @@ const inlineEventHandlers = [...html.matchAll(eventHandlerPattern), ...app.match
 const innerHtmlSinks = [...app.matchAll(/\.innerHTML\s*=/g)].length;
 
 assert.equal(inlineScriptBlocks.length, 0, 'Inline script blocks must remain disabled.');
-assert.ok(inlineEventHandlers <= 2, 'Inline event-handler attributes regressed: ' + inlineEventHandlers + ' (limit 2).');
+assert.equal(inlineEventHandlers, 0, 'Inline event-handler attributes must be eliminated.');
 assert.ok(innerHtmlSinks <= 20, 'innerHTML assignment count regressed: ' + innerHtmlSinks + ' (limit 20).');
 for (const [label, source] of [['index.html', html], ['js/app.js', app]]) {
   assert.ok(!/\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(|javascript\s*:/i.test(source), label + ' contains a forbidden dynamic-code or javascript: pattern.');
