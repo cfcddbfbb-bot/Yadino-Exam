@@ -579,7 +579,17 @@
         case 'verify': navigate('verify'); break;
         case 'student-area': openStudentArea(); break;
         case 'admin-login': navigate('admin-login'); break;
+        case 'admin-puzzle-reload': loadAdminPuzzle(); break;
+        case 'admin-logout': logoutAdmin(); break;
+        case 'admin-students-refresh': loadAdminStudents(); break;
+        case 'admin-results-refresh': loadAdminResults(); break;
+        case 'admin-exams-refresh': loadAdminExams(); break;
+        case 'admin-questions-refresh': loadAdminQuestions(); break;
       }
+    });
+    document.addEventListener('change', event => {
+      const control = event.target;
+      if (control instanceof HTMLSelectElement && control.dataset.yadinoChange === 'admin-questions') loadAdminQuestions();
     });
 
     document.addEventListener('submit', event => {
@@ -1145,7 +1155,7 @@
                 <div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div>
                 <div id="admin-turnstile-widget" class="flex justify-center"></div>
                 <div id="admin-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div>
-                <button type="button" onclick="loadAdminPuzzle()" class="text-xs font-bold text-violet-700 underline">بارگذاری دوباره CAPTCHA</button>
+                <button type="button" data-yadino-action="admin-puzzle-reload" class="text-xs font-bold text-violet-700 underline">بارگذاری دوباره CAPTCHA</button>
               </div>
               <button id="admin-login-submit" type="submit" class="w-full py-3.5 rounded-xl btn-primary font-extrabold text-sm">ورود</button>
             </form>
@@ -1311,7 +1321,7 @@
         <section class="max-w-7xl mx-auto px-4 py-6">
           <div class="flex justify-between items-center mb-5">
             <h1 class="text-2xl font-black">پنل مدیریت یادینو</h1>
-            <button onclick="logoutAdmin()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">خروج</button>
+            <button data-yadino-action="admin-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">خروج</button>
           </div>
           <div class="flex flex-wrap gap-2 mb-6">
             ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render(); ${t==='results'?'loadAdminResults()':t==='students'?'loadAdminStudents()':''}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',students:'دانش‌آموزان',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای ورود',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
@@ -1324,7 +1334,7 @@
     function renderAdminStudents() {
       const students = Array.isArray(state.adminStudents) ? state.adminStudents : [];
       return `<div class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">مدیریت دانش‌آموزان</h3><p class="text-xs text-slate-500 mt-1">تعداد حساب‌های ثبت‌شده: <b class="text-brand-700">${escapeHtml(String(state.adminOverview?.yadino_student_accounts ?? students.length))}</b></p></div><button onclick="loadAdminStudents()" class="px-4 py-2 rounded-xl btn-primary text-xs font-bold">به‌روزرسانی فهرست</button></div>
+        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">مدیریت دانش‌آموزان</h3><p class="text-xs text-slate-500 mt-1">تعداد حساب‌های ثبت‌شده: <b class="text-brand-700">${escapeHtml(String(state.adminOverview?.yadino_student_accounts ?? students.length))}</b></p></div><button data-yadino-action="admin-students-refresh" class="px-4 py-2 rounded-xl btn-primary text-xs font-bold">به‌روزرسانی فهرست</button></div>
         <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${escapeHtml(formatFaDate(student.created_at))}</div></div><button onclick="adminDeleteStudent(${escapeJsArg(student.id)})" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
         <p class="text-xs text-slate-500 leading-6">حذف حساب، دسترسی ورود دانش‌آموز را لغو می‌کند؛ سوابق آزمون‌ها و گواهی‌های قبلی برای حفظ گزارش‌ها باقی می‌مانند.</p>
       </div>`;
@@ -1357,7 +1367,7 @@
 
     function renderAdminResults() {
       return `<div class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2"><h3 class="font-black">نتایج آزمون‌ها و وضعیت گواهی‌ها</h3><button onclick="loadAdminResults()" class="px-3 py-2 rounded-lg btn-primary text-xs">به‌روزرسانی</button></div>
+        <div class="flex items-center justify-between gap-2"><h3 class="font-black">نتایج آزمون‌ها و وضعیت گواهی‌ها</h3><button data-yadino-action="admin-results-refresh" class="px-3 py-2 rounded-lg btn-primary text-xs">به‌روزرسانی</button></div>
         <div id="admin-results-list" class="space-y-3 text-sm">${state.adminResults?.length ? state.adminResults.map(renderAdminResultRow).join('') : 'برای دریافت نتایج، روی به‌روزرسانی بزنید.'}</div>
       </div>`;
     }
@@ -1432,7 +1442,7 @@
           <div class="glass-card rounded-2xl p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="font-black">آزمون‌های ثبت‌شده در سرور</h3>
-              <button type="button" onclick="loadAdminExams()" class="px-4 py-2 rounded-xl border text-xs font-bold">به‌روزرسانی فهرست</button>
+              <button type="button" data-yadino-action="admin-exams-refresh" class="px-4 py-2 rounded-xl border text-xs font-bold">به‌روزرسانی فهرست</button>
             </div>
             <div class="space-y-2">
               ${state.exams.map(e => `
@@ -1455,7 +1465,7 @@
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <h3 class="font-black">مدیریت سؤال‌های آزمون</h3>
             <label class="block text-xs font-bold text-slate-600">انتخاب آزمون
-              <select id="question-exam-select" onchange="loadAdminQuestions()" class="mt-1 w-full px-3 py-3 rounded-xl border text-sm">
+              <select id="question-exam-select" data-yadino-change="admin-questions" class="mt-1 w-full px-3 py-3 rounded-xl border text-sm">
                 ${activeExams.map(exam => `<option value="${escapeHtml(exam.id)}">${escapeHtml(exam.title)}</option>`).join('')}
               </select>
             </label>
@@ -1482,7 +1492,7 @@
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <div class="flex justify-between items-center gap-2">
               <h4 class="font-extrabold">فهرست سؤال‌ها</h4>
-              <button type="button" onclick="loadAdminQuestions()" class="px-3 py-2 rounded-xl border text-xs font-bold">به‌روزرسانی</button>
+              <button type="button" data-yadino-action="admin-questions-refresh" class="px-3 py-2 rounded-xl border text-xs font-bold">به‌روزرسانی</button>
             </div>
             <div id="admin-question-list" class="space-y-2 text-sm text-slate-500">برای دیدن سؤال‌ها، آزمون را انتخاب کنید.</div>
           </div>
