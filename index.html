@@ -1188,10 +1188,10 @@
           <div class="max-w-3xl mx-auto px-4 py-8">
             <div class="glass-card rounded-3xl p-7 space-y-5">
               <div class="text-xs font-bold text-brand-700">سؤال ${att.currentIndex + 1} از ${questions.length}</div>
-              <h2 class="text-xl font-extrabold">${q.text}</h2>
+              <h2 class="text-xl font-extrabold">${escapeHtml(q.text)}</h2>
               <div class="space-y-2.5">
                 ${q.options.map((opt, idx) => `
-                  <button onclick="state.activeAttempt.answers['${q.id}']=${idx}; saveState(); render();" class="w-full text-right p-4 rounded-2xl border-2 ${att.answers[q.id] === idx ? 'border-brand-600 bg-brand-50 font-bold' : 'border-slate-200 bg-white'}">${opt}</button>
+                  <button onclick="state.activeAttempt.answers[${escapeJsArg(q.id)}]=${idx}; saveState(); render();" class="w-full text-right p-4 rounded-2xl border-2 ${att.answers[q.id] === idx ? 'border-brand-600 bg-brand-50 font-bold' : 'border-slate-200 bg-white'}">${escapeHtml(opt)}</button>
                 `).join('')}
               </div>
               <div class="flex justify-between pt-4">
