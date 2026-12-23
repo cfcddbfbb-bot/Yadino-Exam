@@ -590,11 +590,45 @@
         case 'admin-results-refresh': loadAdminResults(); break;
         case 'admin-exams-refresh': loadAdminExams(); break;
         case 'admin-questions-refresh': loadAdminQuestions(); break;
+        case 'certificate-background-delete':
+          state.certTemplate.bgImage = '';
+          deleteCertBackground().catch(error => console.warn(error));
+          saveState(); render();
+          break;
       }
     });
     document.addEventListener('change', event => {
       const control = event.target;
       if (control instanceof HTMLSelectElement && control.dataset.yadinoChange === 'admin-questions') loadAdminQuestions();
+    });
+
+    document.addEventListener('change', event => {
+      const control = event.target;
+      if (!(control instanceof HTMLElement)) return;
+      const action = control.dataset.yadinoCertChange;
+      if (!action) return;
+      const elements = state.certTemplate.elements;
+      const numberValue = Number(control.value);
+      switch (action) {
+        case 'background-file': handleCertBgFile(control); return;
+        case 'background-url': state.certTemplate.bgImage = control.value.trim(); break;
+        case 'border-color': state.certTemplate.borderColor = safeCertColor(control.value, '#6D28D9'); break;
+        case 'selected-element': {
+          const allowed = ['title', 'studentName', 'courseName', 'certNumber', 'issueDate', 'qr'];
+          if (allowed.includes(control.value)) selectedDesignerEl = control.value;
+          render(); return;
+        }
+        case 'title-text': elements.title.text = control.value; state.certTemplate.title = control.value; break;
+        case 'element-x': elements[selectedDesignerEl].x = safeCertNumber(numberValue, 50, 0, 100); break;
+        case 'element-y': elements[selectedDesignerEl].y = safeCertNumber(numberValue, 50, 0, 100); break;
+        case 'element-size':
+          if (selectedDesignerEl === 'qr') elements.qr.w = safeCertNumber(numberValue, 16, 8, 90);
+          else elements[selectedDesignerEl].fontSize = safeCertNumber(numberValue, 16, 8, 90);
+          break;
+        case 'element-color': elements[selectedDesignerEl].color = safeCertColor(control.value, '#0F172A'); break;
+        default: return;
+      }
+      saveState(); render();
     });
 
     document.addEventListener('submit', event => {
@@ -1771,35 +1805,35 @@
             <div class="space-y-2 border-b pb-4">
               <div class="text-xs font-extrabold text-brand-700">قالب گواهی‌نامه</div>
               <label class="block text-xs font-bold text-slate-600">آپلود عکس قالب آماده</label>
-              <input type="file" accept="image/png,image/jpeg,image/webp" onchange="handleCertBgFile(this)" class="w-full text-xs" />
-              <input type="text" dir="ltr" value="${escapeHtml(state.certTemplate.bgImage && !state.certTemplate.bgImage.startsWith('data:') ? state.certTemplate.bgImage : '')}" placeholder="یا لینک عکس (مثلاً cert-bg.png)" onchange="state.certTemplate.bgImage=this.value.trim(); saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-xs" />
+              <input type="file" accept="image/png,image/jpeg,image/webp" data-yadino-cert-change="background-file" class="w-full text-xs" />
+              <input type="text" dir="ltr" value="${escapeHtml(state.certTemplate.bgImage && !state.certTemplate.bgImage.startsWith('data:') ? state.certTemplate.bgImage : '')}" placeholder="یا لینک عکس (مثلاً cert-bg.png)" data-yadino-cert-change="background-url" class="w-full px-3 py-2 rounded-xl border text-xs" />
               <div class="flex items-center justify-between gap-2">
                 <label class="text-xs font-bold text-slate-600">رنگ حاشیه</label>
-                <input type="color" value="${safeCertColor(state.certTemplate.borderColor, '#6D28D9')}" onchange="state.certTemplate.borderColor=this.value; saveState(); render();" class="w-12 h-8 rounded border" />
-                <button type="button" onclick="state.certTemplate.bgImage=''; deleteCertBackground().catch(e=>console.warn(e)); saveState(); render();" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">حذف عکس</button>
+                <input type="color" value="${safeCertColor(state.certTemplate.borderColor, '#6D28D9')}" data-yadino-cert-change="border-color" class="w-12 h-8 rounded border" />
+                <button type="button" data-yadino-action="certificate-background-delete" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">حذف عکس</button>
               </div>
             </div>
 
             <div class="space-y-2.5">
               <div class="text-xs font-extrabold text-emerald-700">تنظیم جایگاه و ظاهر هر بخش</div>
-              <select onchange="selectedDesignerEl=this.value; render();" class="w-full px-3 py-2 rounded-xl border text-sm font-bold">
+              <select data-yadino-cert-change="selected-element" class="w-full px-3 py-2 rounded-xl border text-sm font-bold">
                 ${Object.entries(state.certTemplate.elements).filter(([k]) => ['title','studentName','courseName','certNumber','issueDate','qr'].includes(k)).map(([k, v]) => `<option value="${escapeHtml(k)}" ${selectedDesignerEl===k?'selected':''}>${escapeHtml(v.label)}</option>`).join('')}
               </select>
               ${selectedDesignerEl === 'title' ? `
-                <input type="text" value="${escapeHtml(el.text || '')}" onchange="state.certTemplate.elements.title.text=this.value; state.certTemplate.title=this.value; saveState(); render();" class="w-full px-3 py-2 rounded-xl border text-sm" placeholder="متن عنوان گواهی" />
+                <input type="text" value="${escapeHtml(el.text || '')}" data-yadino-cert-change="title-text" class="w-full px-3 py-2 rounded-xl border text-sm" placeholder="متن عنوان گواهی" />
               ` : ''}
               <div class="grid grid-cols-2 gap-2">
                 <label class="text-xs text-slate-500">افقی X (%)
-                  <input type="number" step="0.5" min="0" max="100" value="${safeCertNumber(el.x, 50, 0, 100)}" onchange="state.certTemplate.elements[selectedDesignerEl].x=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                  <input type="number" step="0.5" min="0" max="100" value="${safeCertNumber(el.x, 50, 0, 100)}" data-yadino-cert-change="element-x" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
                 </label>
                 <label class="text-xs text-slate-500">عمودی Y (%)
-                  <input type="number" step="0.5" min="0" max="100" value="${safeCertNumber(el.y, 50, 0, 100)}" onchange="state.certTemplate.elements[selectedDesignerEl].y=Number(this.value); saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                  <input type="number" step="0.5" min="0" max="100" value="${safeCertNumber(el.y, 50, 0, 100)}" data-yadino-cert-change="element-y" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
                 </label>
                 <label class="text-xs text-slate-500">اندازه / عرض
-                  <input type="number" min="8" max="90" value="${safeCertNumber(selectedDesignerEl === 'qr' ? el.w : el.fontSize, 16, 8, 90)}" onchange="if(selectedDesignerEl==='qr'){state.certTemplate.elements.qr.w=Number(this.value);}else{state.certTemplate.elements[selectedDesignerEl].fontSize=Number(this.value);} saveState(); render();" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
+                  <input type="number" min="8" max="90" value="${safeCertNumber(selectedDesignerEl === 'qr' ? el.w : el.fontSize, 16, 8, 90)}" data-yadino-cert-change="element-size" class="mt-1 w-full px-3 py-2 rounded-xl border text-sm" />
                 </label>
                 <label class="text-xs text-slate-500">رنگ متن
-                  <input type="color" value="${safeCertColor(el.color, '#0F172A')}" onchange="state.certTemplate.elements[selectedDesignerEl].color=this.value; saveState(); render();" class="mt-1 w-full h-10 rounded-xl border" />
+                  <input type="color" value="${safeCertColor(el.color, '#0F172A')}" data-yadino-cert-change="element-color" class="mt-1 w-full h-10 rounded-xl border" />
                 </label>
               </div>
             </div>
