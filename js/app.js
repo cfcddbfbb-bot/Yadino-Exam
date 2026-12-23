@@ -1005,10 +1005,10 @@
         const exam = state.exams.find(x => x.id === att.examId);
         return '<div class="border-t py-3"><div class="font-bold text-sm">' + escapeHtml(exam ? exam.title : 'آزمون') + '</div>' +
           '<div class="text-xs mt-1 ' + (att.passed ? 'text-emerald-700' : 'text-slate-500') + '">' +
-          (att.status === 'submitted' ? 'نمره: ' + att.score + '٪ — ' + (att.passed ? 'قبول شده' : 'قبول نشده') : 'وضعیت: ' + escapeHtml(att.status || 'در حال انجام')) + '</div></div>';
+          (att.status === 'submitted' ? 'نمره: ' + escapeHtml(String(att.score ?? '—')) + '٪ — ' + (att.passed ? 'قبول شده' : 'قبول نشده') : 'وضعیت: ' + escapeHtml(att.status || 'در حال انجام')) + '</div></div>';
       }).join('') : '<p class="text-sm text-slate-400 py-3">هنوز آزمونی ثبت نشده است.</p>';
       const certHtml = myCerts.length ? myCerts.map(cert =>
-        '<div class="border-t py-3 flex items-center gap-3"><div id="stu-qr-' + cert.id + '" class="p-2 bg-white border rounded-xl shrink-0"></div>' +
+        '<div class="border-t py-3 flex items-center gap-3"><div id="stu-qr-' + escapeHtml(cert.id) + '" class="p-2 bg-white border rounded-xl shrink-0"></div>' +
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + escapeHtml(formatFaDate(cert.issuedAt)) + '</div>' +
