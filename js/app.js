@@ -590,6 +590,55 @@
         case 'admin-results-refresh': loadAdminResults(); break;
         case 'admin-exams-refresh': loadAdminExams(); break;
         case 'admin-questions-refresh': loadAdminQuestions(); break;
+        case 'home-tab':
+          if (['active', 'upcoming'].includes(control.dataset.tab)) { state.activeHomeTab = control.dataset.tab; render(); }
+          break;
+        case 'student-auth-mode':
+          if (['login', 'register'].includes(control.dataset.mode)) { studentAuthMode = control.dataset.mode; render(); }
+          break;
+        case 'student-puzzle-reload': loadStudentPuzzle(); break;
+        case 'exam-access':
+          if (control.dataset.examId) {
+            if (state.studentAccount) startExamAttempt(control.dataset.examId);
+            else navigate('student-login', { examId: control.dataset.examId });
+          }
+          break;
+        case 'exam-answer': {
+          const attempt = state.activeAttempt;
+          const questionId = control.dataset.questionId;
+          const answerIndex = Number(control.dataset.answerIndex);
+          const question = state.questions.find(item => item.id === questionId && item.examId === attempt?.examId);
+          if (!attempt || attempt.status !== 'in_progress' || !question || !Number.isInteger(answerIndex) ||
+              answerIndex < 0 || answerIndex >= question.options.length) break;
+          attempt.answers = attempt.answers || {};
+          attempt.answers[questionId] = answerIndex;
+          saveState(); render();
+          break;
+        }
+        case 'exam-previous':
+        case 'exam-next': {
+          const attempt = state.activeAttempt;
+          const questions = state.questions.filter(item => item.examId === attempt?.examId);
+          if (!attempt || attempt.status !== 'in_progress' || !questions.length) break;
+          const delta = control.dataset.yadinoAction === 'exam-next' ? 1 : -1;
+          attempt.currentIndex = Math.max(0, Math.min(questions.length - 1, attempt.currentIndex + delta));
+          render();
+          break;
+        }
+        case 'admin-tab': {
+          const allowed = ['dashboard', 'students', 'exams', 'questions', 'codes', 'results', 'designer'];
+          const tab = control.dataset.adminTab;
+          if (!allowed.includes(tab)) break;
+          state.adminTab = tab; render();
+          if (tab === 'results') loadAdminResults();
+          if (tab === 'students') loadAdminStudents();
+          break;
+        }
+        case 'admin-overview-refresh': refreshAdminOverview(); break;
+        case 'admin-students-tab': state.adminTab = 'students'; render(); loadAdminStudents(); break;
+        case 'download-codes-csv':
+          downloadCSV('yadino-codes.csv', ['code', 'exam_id'], lastGeneratedRawCodes.map(code => [code.raw, code.examId]));
+          break;
         case 'certificate-background-delete':
           state.certTemplate.bgImage = '';
           deleteCertBackground().catch(error => console.warn(error));
@@ -701,7 +750,7 @@
                 ${[
                   { id: 'active', label: 'فعال' },
                   { id: 'upcoming', label: 'آینده' }
-                ].map(t => `<button onclick="state.activeHomeTab='${t.id}'; render();" class="px-4 py-2 rounded-xl text-sm font-bold ${tab === t.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">${t.label}</button>`).join('')}
+                ].map(t => `<button data-yadino-action="home-tab" data-tab="${escapeHtml(t.id)}" class="px-4 py-2 rounded-xl text-sm font-bold ${tab === t.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600'}">${t.label}</button>`).join('')}
               </div>
             </div>
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -732,12 +781,12 @@
         '<h2 class="text-2xl font-black mt-3">' + (isRegister ? 'ساخت حساب دانش‌آموزی' : 'ورود به حساب دانش‌آموزی') + '</h2>' +
         '<p class="text-sm text-slate-500 mt-2">سوابق آزمون و گواهی‌ها در حساب شخصی شما نگهداری می‌شود.</p></div>' +
         '<div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">' +
-        '<button type="button" onclick="studentAuthMode=\'login\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (!isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ورود</button>' +
-        '<button type="button" onclick="studentAuthMode=\'register\';render();" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
+        '<button type="button" data-yadino-action="student-auth-mode" data-mode="login" class="py-2.5 rounded-lg text-sm font-bold ' + (!isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ورود</button>' +
+        '<button type="button" data-yadino-action="student-auth-mode" data-mode="register" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
         '<form data-yadino-submit="student-auth" class="space-y-4">' +
         '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="' + (isRegister ? '12' : '8') + '" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="' + (isRegister ? 'حداقل ۱۲ نویسه؛ رمز تکراری یا افشاشده پذیرفته نمی‌شود' : 'رمز عبور حساب شما') + '" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
-        '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div><div id="student-turnstile-widget" class="flex justify-center"></div><div id="student-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div><button type="button" onclick="loadStudentPuzzle()" class="text-xs font-bold text-emerald-700 underline">بارگذاری دوباره CAPTCHA</button></div>' +
+        '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div><div id="student-turnstile-widget" class="flex justify-center"></div><div id="student-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div><button type="button" data-yadino-action="student-puzzle-reload" class="text-xs font-bold text-emerald-700 underline">بارگذاری دوباره CAPTCHA</button></div>' +
         '<p class="text-xs text-slate-500 leading-6">شناسه دانش‌آموزی پس از ثبت‌نام خودکار ساخته می‌شود. رمز را در جای امن نگه دارید؛ بازیابی رمز در این نسخه فعال نیست.</p>' +
         '<button id="student-auth-submit" type="submit" class="w-full py-3.5 rounded-xl btn-emerald font-extrabold">' + (isRegister ? 'ساخت حساب' : 'ورود به حساب') + '</button></form></div></section>';
     }
@@ -1005,7 +1054,7 @@
             </div>
             <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${escapeHtml(exam.rules)}</div>
             ${accessible
-              ? `<button onclick="${state.studentAccount ? `startExamAttempt(${escapeJsArg(exam.id)})` : `navigate('student-login', {examId:${escapeJsArg(exam.id)}})`}" class="w-full py-4 rounded-2xl btn-emerald font-black">${state.studentAccount ? 'شروع آزمون' : 'ورود دانش‌آموز به آزمون'}</button>`
+              ? `<button data-yadino-action="exam-access" data-exam-id="${escapeHtml(exam.id)}" class="w-full py-4 rounded-2xl btn-emerald font-black">${state.studentAccount ? 'شروع آزمون' : 'ورود دانش‌آموز به آزمون'}</button>`
               : `<div class="w-full py-4 rounded-2xl bg-rose-50 text-rose-700 font-bold text-center">این آزمون خارج از بازه زمانی مجاز است و امکان شروع ندارد.</div>`}
           </div>
         </section>
@@ -1070,14 +1119,14 @@
               <h2 class="text-xl font-extrabold">${escapeHtml(q.text)}</h2>
               <div class="space-y-2.5">
                 ${q.options.map((opt, idx) => `
-                  <button onclick="state.activeAttempt.answers[${escapeJsArg(q.id)}]=${idx}; saveState(); render();" class="w-full text-right p-4 rounded-2xl border-2 ${att.answers[q.id] === idx ? 'border-brand-600 bg-brand-50 font-bold' : 'border-slate-200 bg-white'}">${escapeHtml(opt)}</button>
+                  <button data-yadino-action="exam-answer" data-question-id="${escapeHtml(q.id)}" data-answer-index="${idx}" class="w-full text-right p-4 rounded-2xl border-2 ${att.answers[q.id] === idx ? 'border-brand-600 bg-brand-50 font-bold' : 'border-slate-200 bg-white'}">${escapeHtml(opt)}</button>
                 `).join('')}
               </div>
               <div class="flex justify-between pt-4">
-                <button onclick="state.activeAttempt.currentIndex=Math.max(0,state.activeAttempt.currentIndex-1); render();" class="px-5 py-2.5 rounded-xl border font-bold text-sm">قبلی</button>
+                <button data-yadino-action="exam-previous" class="px-5 py-2.5 rounded-xl border font-bold text-sm">قبلی</button>
                 ${att.currentIndex === questions.length - 1
                   ? `<button data-yadino-action="final-submit" class="px-6 py-2.5 rounded-xl btn-emerald font-bold text-sm">ارسال نهایی</button>`
-                  : `<button onclick="state.activeAttempt.currentIndex=Math.min(${questions.length - 1},state.activeAttempt.currentIndex+1); render();" class="px-5 py-2.5 rounded-xl btn-primary font-bold text-sm">بعدی</button>`}
+                  : `<button data-yadino-action="exam-next" class="px-5 py-2.5 rounded-xl btn-primary font-bold text-sm">بعدی</button>`}
               </div>
             </div>
           </div>
@@ -1363,9 +1412,9 @@
             <button data-yadino-action="admin-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">خروج</button>
           </div>
           <div class="flex flex-wrap gap-2 mb-6">
-            ${tabs.map(t => `<button onclick="state.adminTab='${t}'; render(); ${t==='results'?'loadAdminResults()':t==='students'?'loadAdminStudents()':''}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',students:'دانش‌آموزان',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای ورود',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
+            ${tabs.map(t => `<button data-yadino-action="admin-tab" data-admin-tab="${escapeHtml(t)}"state.adminTab='${t}'; render(); ${t==='results'?'loadAdminResults()':t==='students'?'loadAdminStudents()':''}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',students:'دانش‌آموزان',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای ورود',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
           </div>
-          ${state.adminTab === 'students' ? renderAdminStudents() : state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'results' ? renderAdminResults() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm space-y-4"><h3 class="font-black text-lg">نمای کلی سامانه</h3><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><div class="rounded-2xl bg-brand-50 p-4"><div class="text-xs text-brand-700">دانش‌آموزان ثبت‌نام‌شده</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_accounts ?? '—'))}</div></div><div class="rounded-2xl bg-emerald-50 p-4"><div class="text-xs text-emerald-700">آزمون‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.exams ?? '—'))}</div></div><div class="rounded-2xl bg-slate-50 p-4"><div class="text-xs text-slate-600">تلاش‌های آزمون</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_attempts ?? '—'))}</div></div><div class="rounded-2xl bg-amber-50 p-4"><div class="text-xs text-amber-700">گواهی‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_issued_certificates ?? '—'))}</div></div></div><div class="flex flex-wrap gap-3"><button onclick="refreshAdminOverview()" class="px-4 py-2 rounded-xl border font-bold text-brand-700">به‌روزرسانی آمار</button><button onclick="state.adminTab='students';render();loadAdminStudents()" class="px-4 py-2 rounded-xl btn-primary font-bold">مدیریت دانش‌آموزان</button></div></div>`}
+          ${state.adminTab === 'students' ? renderAdminStudents() : state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'results' ? renderAdminResults() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm space-y-4"><h3 class="font-black text-lg">نمای کلی سامانه</h3><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><div class="rounded-2xl bg-brand-50 p-4"><div class="text-xs text-brand-700">دانش‌آموزان ثبت‌نام‌شده</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_accounts ?? '—'))}</div></div><div class="rounded-2xl bg-emerald-50 p-4"><div class="text-xs text-emerald-700">آزمون‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.exams ?? '—'))}</div></div><div class="rounded-2xl bg-slate-50 p-4"><div class="text-xs text-slate-600">تلاش‌های آزمون</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_attempts ?? '—'))}</div></div><div class="rounded-2xl bg-amber-50 p-4"><div class="text-xs text-amber-700">گواهی‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_issued_certificates ?? '—'))}</div></div></div><div class="flex flex-wrap gap-3"><button data-yadino-action="admin-overview-refresh" class="px-4 py-2 rounded-xl border font-bold text-brand-700">به‌روزرسانی آمار</button><button data-yadino-action="admin-students-tab" class="px-4 py-2 rounded-xl btn-primary font-bold">مدیریت دانش‌آموزان</button></div></div>`}
         </section>
       `;
     }
@@ -1678,7 +1727,7 @@
             <select id="gen-exam" class="px-3 py-2.5 rounded-xl border text-sm">${state.exams.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}</select>
             <input id="gen-count" type="number" min="1" max="100" value="5" class="w-28 px-3 py-2.5 rounded-xl border text-sm" />
             <button class="px-6 py-2.5 rounded-xl btn-primary font-bold text-sm">تولید کد</button>
-            ${lastGeneratedRawCodes.length ? `<button type="button" onclick="downloadCSV('yadino-codes.csv',['code','exam_id'],lastGeneratedRawCodes.map(c=>[c.raw,c.examId]))" class="px-5 py-2.5 rounded-xl btn-emerald font-bold text-sm">دانلود CSV</button>` : ''}
+            ${lastGeneratedRawCodes.length ? `<button type="button" data-yadino-action="download-codes-csv" class="px-5 py-2.5 rounded-xl btn-emerald font-bold text-sm">دانلود CSV</button>` : ''}
           </form>
           ${lastGeneratedRawCodes.length ? `<div class="flex flex-wrap gap-2 font-mono text-xs">${lastGeneratedRawCodes.map(c => `<span class="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg">${escapeHtml(c.raw)}</span>`).join('')}</div>` : ''}
         </div>
