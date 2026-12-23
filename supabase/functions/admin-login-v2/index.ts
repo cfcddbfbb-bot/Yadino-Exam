@@ -27,6 +27,34 @@ async function hmac(secret: string, message: string): Promise<string> {
   return base64url(new Uint8Array(signature));
 }
 
+async function checkPwnedPassword(password: string): Promise<"safe" | "pwned" | "unavailable"> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password)));
+  const hex = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const prefix = hex.slice(0, 5);
+  const suffix = hex.slice(5);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch("https://api.pwnedpasswords.com/range/" + prefix, {
+      method: "GET",
+      headers: { "Add-Padding": "true", "User-Agent": "YADINO-Admin-Password-Security" },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!response.ok) return "unavailable";
+    const body = await response.text();
+    for (const line of body.split(/\\r?\\n/)) {
+      const [candidate, countText] = line.trim().split(":");
+      if (candidate?.toUpperCase() === suffix && Number(countText) > 0) return "pwned";
+    }
+    return "safe";
+  } catch {
+    return "unavailable";
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function equal(a: string, b: string): Promise<boolean> {
   const encoder = new TextEncoder();
   const [x, y] = await Promise.all([
@@ -71,13 +99,40 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const body = await req.json();
-    const id = typeof body.id === "string" ? body.id : "";
-    const code = typeof body.code === "string" ? body.code : "";
+    const contentType = req.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().startsWith("application/json")) return json({ error: "JSON_REQUIRED" }, 415);
+    const declaredLength = Number(req.headers.get("content-length") || "0");
+    if (Number.isFinite(declaredLength) && declaredLength > 16384) return json({ error: "REQUEST_TOO_LARGE" }, 413);
+    const reader = req.body?.getReader();
+    if (!reader) return json({ error: "INVALID_JSON" }, 400);
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.byteLength;
+      if (total > 16384) {
+        await reader.cancel();
+        return json({ error: "REQUEST_TOO_LARGE" }, 413);
+      }
+      chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    let body: any;
+    try { body = JSON.parse(new TextDecoder().decode(bytes)); }
+    catch { return json({ error: "INVALID_JSON" }, 400); }
+    const id = typeof body?.id === "string" ? body.id : "";
+    const code = typeof body?.code === "string" ? body.code : "";
     if (!id || !code || id.length > 100 || code.length > 200) return json({ error: "INVALID_CREDENTIALS" }, 400);
 
     const [validId, validCode] = await Promise.all([equal(id, adminId), equal(code, adminCode)]);
     if (!validId || !validCode) return json({ error: "INVALID_CREDENTIALS" }, 401);
+
+    const breach = await checkPwnedPassword(code);
+    if (breach === "pwned") return json({ error: "ADMIN_PASSWORD_PWNED" }, 403);
+    if (breach === "unavailable") return json({ error: "PASSWORD_CHECK_UNAVAILABLE" }, 503);
 
     const now = Math.floor(Date.now() / 1000);
     const payload = { sub: adminId, role: "admin", iat: now, exp: now + 900 };
