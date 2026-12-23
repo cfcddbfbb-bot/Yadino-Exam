@@ -796,8 +796,9 @@
         '<button type="button" data-yadino-action="student-auth-mode" data-mode="login" class="py-2.5 rounded-lg text-sm font-bold ' + (!isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ورود</button>' +
         '<button type="button" data-yadino-action="student-auth-mode" data-mode="register" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
         '<form data-yadino-submit="student-auth" class="space-y-4">' +
-        '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
-        (isRegister ? '<label class="block text-sm font-bold text-slate-700">کد ثبت‌نام اختصاصی<input id="stu-enrollment-code" type="text" required minlength="13" maxlength="13" dir="ltr" autocapitalize="characters" autocomplete="off" placeholder="YDE-ABCD-EFGH" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono tracking-wider" /><span class="text-xs text-slate-500">این کد باید توسط مدیر یادینو برای همین نام صادر شده باشد و فقط یک بار قابل استفاده است.</span></label>' : '') +
+        (isRegister
+          ? '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>'
+          : '<label class="block text-sm font-bold text-slate-700">شناسه دانش‌آموزی<input id="stu-student-code" type="text" required minlength="9" maxlength="32" dir="ltr" autocapitalize="characters" autocomplete="username" placeholder="YD-000001" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono tracking-wider" /></label>') +
         '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="' + (isRegister ? '12' : '8') + '" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="' + (isRegister ? 'حداقل ۱۲ نویسه؛ رمز تکراری یا افشاشده پذیرفته نمی‌شود' : 'رمز عبور حساب شما') + '" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div><div id="student-turnstile-widget" class="flex justify-center"></div><div id="student-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div><button type="button" data-yadino-action="student-puzzle-reload" class="text-xs font-bold text-emerald-700 underline">بارگذاری دوباره CAPTCHA</button></div>' +
         '<p class="text-xs text-slate-500 leading-6">شناسه دانش‌آموزی پس از ثبت‌نام خودکار ساخته می‌شود. رمز را در جای امن نگه دارید؛ بازیابی رمز در این نسخه فعال نیست.</p>' +
@@ -855,17 +856,16 @@
 
     async function handleStudentAccountAuth(e) {
       e.preventDefault();
-      const fullName = document.getElementById('stu-fullname').value.trim().replace(/\s+/g, ' ');
+      const fullName = studentAuthMode === 'register' ? document.getElementById('stu-fullname').value.trim().replace(/\s+/g, ' ') : '';
+      const studentCode = studentAuthMode === 'login' ? (document.getElementById('stu-student-code')?.value || '').trim().toUpperCase() : '';
       const password = document.getElementById('stu-password').value;
-      const enrollmentCode = studentAuthMode === 'register' ? (document.getElementById('stu-enrollment-code')?.value || '').trim().toUpperCase() : '';
       const button = document.getElementById('student-auth-submit');
-      if (fullName.length < 2 || password.length < (studentAuthMode === 'register' ? 12 : 8)) return showToast(studentAuthMode === 'register' ? 'برای ساخت حساب، رمز عبور باید حداقل ۱۲ نویسه باشد.' : 'نام کامل و رمز عبور را وارد کنید.', 'error');
-      if (studentAuthMode === 'register' && !/^YDE-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(enrollmentCode)) return showToast('کد ثبت‌نام معتبر را وارد کنید.', 'error');
+      if ((studentAuthMode === 'register' && fullName.length < 2) || (studentAuthMode === 'login' && !/^YD-[0-9]{6,}$/.test(studentCode)) || password.length < (studentAuthMode === 'register' ? 12 : 8)) return showToast(studentAuthMode === 'register' ? 'نام کامل را وارد کنید و رمز عبور باید حداقل ۱۲ نویسه باشد.' : 'شناسه دانش‌آموزی معتبر و رمز عبور را وارد کنید.', 'error');
       button.disabled = true; button.textContent = 'در حال بررسی...';
       try {
         const action = studentAuthMode === 'register' ? 'register' : 'login';
         if (!studentTurnstileToken) throw new Error('CAPTCHA_REQUIRED');
-        const result = await studentApi(action, { full_name: fullName, password, enrollment_code: enrollmentCode, turnstile_token: studentTurnstileToken });
+        const result = await studentApi(action, { full_name: fullName, student_code: studentCode, password, turnstile_token: studentTurnstileToken });
         studentTurnstileToken = null;
         if (!result.success || !result.account_token || !result.account) throw new Error('ACCOUNT_AUTH_FAILED');
         state.studentAccount = { ...result.account, account_token: result.account_token, expires_at: result.expires_at };
@@ -873,7 +873,7 @@
         localStorage.setItem('yadino_student_account', JSON.stringify({ ...state.studentAccount, account_token: undefined }));
         const dashboard = await studentApi('dashboard', { account_token: state.studentAccount.account_token });
         state.studentDashboardData = mapStudentDashboard(dashboard);
-        showToast(action === 'register' ? 'حساب شما با موفقیت ساخته شد.' : 'با موفقیت وارد حساب شدید.', 'success');
+        showToast(action === 'register' ? 'حساب ساخته شد. شناسه دانش‌آموزی شما: ' + result.account.student_code : 'با موفقیت وارد حساب شدید.', 'success');
         if (state.selectedExamId && state.exams.some(x => x.id === state.selectedExamId && isExamAccessible(x))) {
           await startExamAttempt(state.selectedExamId);
         } else navigate('student-dashboard');
@@ -882,10 +882,8 @@
           PASSWORD_PWNED: 'این رمز عبور در نشت‌های اطلاعاتی دیده شده است؛ رمز دیگری انتخاب کنید.',
           PASSWORD_CHECK_UNAVAILABLE: 'بررسی امنیت رمز موقتاً در دسترس نیست؛ چند لحظه بعد دوباره تلاش کنید.',
           PASSWORD_TOO_COMMON: 'این رمز عبور بسیار رایج یا ضعیف است؛ رمز طولانی‌تر و متفاوتی انتخاب کنید.',
-          ACCOUNT_ALREADY_EXISTS: 'با این نام قبلاً حساب ساخته شده است؛ وارد حساب شوید.',
-          NAME_ALREADY_LINKED: 'این نام به یک حساب دیگر متصل است؛ ثبت‌نام انجام نشد.',
-          INVALID_ENROLLMENT_CODE: 'کد ثبت‌نام نامعتبر، منقضی یا قبلاً استفاده شده است؛ کد را از مدیر دریافت کنید و نام را دقیقاً مطابق کد بنویسید.',
-          INVALID_LOGIN: 'نام یا رمز عبور اشتباه است.',
+          INVALID_INPUT: 'نام و نام خانوادگی معتبر وارد کنید.',
+          INVALID_LOGIN: 'شناسه دانش‌آموزی یا رمز عبور اشتباه است.',
           CAPTCHA_REQUIRED: 'ابتدا تأیید امنیتی Cloudflare را انجام بده.',
           CAPTCHA_INVALID: 'تأیید امنیتی معتبر نیست یا منقضی شده است؛ دوباره تلاش کن.',
           CAPTCHA_NOT_CONFIGURED: 'تنظیم امنیتی سرور هنوز کامل نشده است.',
