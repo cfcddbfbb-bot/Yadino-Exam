@@ -22,6 +22,7 @@ assert.ok(/script-src-attr\s+'none'/i.test(csp), 'Inline script attributes must 
 
 assert.equal(inlineScriptBlocks.length, 0, 'Inline script blocks must remain disabled.');
 assert.equal(inlineEventHandlers, 0, 'Inline event-handler attributes must be eliminated.');
+assert.ok(!/data-admin-tab="[^"]+"state\\.adminTab/.test(app), 'Admin tab markup must not contain leftover inline handler code.');
 assert.ok(innerHtmlSinks <= 20, 'innerHTML assignment count regressed: ' + innerHtmlSinks + ' (limit 20).');
 for (const [label, source] of [['index.html', html], ['js/app.js', app]]) {
   assert.ok(!/\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(|javascript\s*:/i.test(source), label + ' contains a forbidden dynamic-code or javascript: pattern.');
