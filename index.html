@@ -463,15 +463,31 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('INVALID_STORED_STATE');
+          const storedTemplate = parsed.certTemplate && typeof parsed.certTemplate === 'object' && !Array.isArray(parsed.certTemplate)
+            ? parsed.certTemplate : {};
+          const storedElements = storedTemplate.elements && typeof storedTemplate.elements === 'object' && !Array.isArray(storedTemplate.elements)
+            ? storedTemplate.elements : {};
           const mergedTemplate = {
             ...defaultState.certTemplate,
-            ...(parsed.certTemplate || {}),
+            ...storedTemplate,
             elements: {
               ...defaultState.certTemplate.elements,
-              ...((parsed.certTemplate && parsed.certTemplate.elements) || {})
+              ...storedElements
             }
           };
-          const restored = { ...defaultState, ...parsed, certTemplate: mergedTemplate };
+          // Restore only fields intentionally persisted by saveState(). Never hydrate
+          // transient UI, session, authorization, or routing state from localStorage.
+          const restored = {
+            ...defaultState,
+            exams: Array.isArray(parsed.exams) ? parsed.exams : [],
+            questions: Array.isArray(parsed.questions) ? parsed.questions : [],
+            accessCodes: Array.isArray(parsed.accessCodes) ? parsed.accessCodes : [],
+            attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
+            violations: Array.isArray(parsed.violations) ? parsed.violations : [],
+            certificates: Array.isArray(parsed.certificates) ? parsed.certificates : [],
+            certTemplate: mergedTemplate
+          };
           // Verification markup is transient UI, never trusted from browser storage.
           restored.verifyResultHtml = ''; 
           // Repair stale or malformed local browser data so the home screen can always render.
