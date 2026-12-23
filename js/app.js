@@ -323,22 +323,11 @@
     }
 
     function restoreStoredAdminSession() {
-      try {
-        const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
-        if (!raw) return false;
-        const saved = JSON.parse(raw);
-        if (!saved || typeof saved.token !== 'string' || !saved.token ||
-            !Number.isFinite(Number(saved.expiresAt)) || Date.now() >= Number(saved.expiresAt)) {
-          localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
-          return false;
-        }
-        state.adminSession = { token: saved.token, expiresAt: Number(saved.expiresAt), role: 'admin' };
-        return true;
-      } catch (_) {
-        localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
-        state.adminSession = null;
-        return false;
-      }
+      // Admin credentials are intentionally never restored from browser storage.
+      // Keep the signed token in memory only; a page reload requires a fresh login.
+      try { localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY); } catch (_) {}
+      state.adminSession = null;
+      return false;
     }
 
     async function restoreAdminSession() {
@@ -1209,7 +1198,7 @@
           throw new Error('ارتباط با سرویس ورود ناموفق بود. لطفاً اتصال را بررسی و دوباره تلاش کن.');
         }
         state.adminSession = { token: data.token, expiresAt: Date.now() + Number(data.expiresIn || 86400) * 1000, role: 'admin' };
-        localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(state.adminSession));
+        // Do not persist the admin bearer token in localStorage/sessionStorage.
         const check = await callAdminApi('overview');
         if (check.error) {
           showToast('ورود تأیید شد؛ اما API مدیریت هنوز نیاز به تنظیم یا انتشار دارد.', 'warning');
