@@ -472,6 +472,8 @@
             }
           };
           const restored = { ...defaultState, ...parsed, certTemplate: mergedTemplate };
+          // Verification markup is transient UI, never trusted from browser storage.
+          restored.verifyResultHtml = ''; 
           // Repair stale or malformed local browser data so the home screen can always render.
           for (const key of ['exams','questions','accessCodes','attempts','violations','certificates','adminResults']) {
             if (!Array.isArray(restored[key])) restored[key] = [];
