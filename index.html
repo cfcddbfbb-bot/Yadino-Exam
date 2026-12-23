@@ -1270,23 +1270,34 @@
       }
     }
 
+    function setVerifyResult(html) {
+      state.verifyResultHtml = html;
+      // Always update the currently mounted result box. A render may replace the
+      // original node while the network request is still in flight.
+      const currentBox = document.getElementById('verify-result-box');
+      if (currentBox) currentBox.innerHTML = html;
+    }
+
     async function handleVerifyCert(e) {
       if (e && e.preventDefault) e.preventDefault();
-      const q = document.getElementById('verify-input').value.trim();
-      const box = document.getElementById('verify-result-box');
+      const input = document.getElementById('verify-input');
+      const q = input ? input.value.trim() : '';
       if (!q) return;
+      setVerifyResult('<div class="p-4 rounded-xl bg-slate-100 font-bold">در حال بررسی اعتبار گواهی...</div>');
       try {
-        const data = await studentApi('verify_certificate', { public_token:q });
-        if (!data.found) { state.verifyResultHtml='<div class="p-4 rounded-xl bg-slate-100 font-bold">گواهی پیدا نشد</div>'; box.innerHTML=state.verifyResultHtml; return; }
-        const dateStr=data.issued_at?` — تاریخ صدور: ${formatFaDate(data.issued_at)}`:'';
-        const content=`${escapeHtml(data.student_name||'')} (${escapeHtml(data.course_name||'')})${dateStr}`;
-        state.verifyResultHtml=data.valid
+        const data = await studentApi('verify_certificate', { public_token: q });
+        if (!data.found) {
+          setVerifyResult('<div class="p-4 rounded-xl bg-slate-100 font-bold">گواهی پیدا نشد</div>');
+          return;
+        }
+        const dateStr = data.issued_at ? ` — تاریخ صدور: ${formatFaDate(data.issued_at)}` : '';
+        const content = `${escapeHtml(data.student_name || '')} (${escapeHtml(data.course_name || '')})${dateStr}`;
+        const resultHtml = data.valid
           ? `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">گواهی معتبر است — ${content}</div>`
           : `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">این گواهی باطل شده است — ${content}</div>`;
-        box.innerHTML=state.verifyResultHtml;
-      } catch(err) {
-        state.verifyResultHtml='<div class="p-4 rounded-xl bg-slate-100 font-bold">استعلام از سرور انجام نشد. کد QR یا شناسه عمومی گواهی را وارد کنید.</div>';
-        box.innerHTML=state.verifyResultHtml;
+        setVerifyResult(resultHtml);
+      } catch (err) {
+        setVerifyResult('<div class="p-4 rounded-xl bg-slate-100 font-bold">استعلام از سرور انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</div>');
       }
     }
 
