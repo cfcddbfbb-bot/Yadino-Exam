@@ -1070,13 +1070,13 @@
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
-        '<button onclick="downloadCertificateImage(\'' + cert.id + '\')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
+        '<button onclick="downloadCertificateImage(' + escapeJsArg(cert.id) + ')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
         const att = myAttempts.find(a => a.examId === exam.id);
         return '<div class="border rounded-xl p-4"><div class="font-extrabold mb-2">' + escapeHtml(exam.title) + '</div>' +
           (att ? '<div class="text-xs text-emerald-700 mb-2">سابقه شرکت در این آزمون ثبت شده است.</div>' : '') +
-          '<button onclick="startExamAttempt(\'' + exam.id + '\')" ' + (att ? 'disabled' : '') +
+          '<button onclick="startExamAttempt(' + escapeJsArg(exam.id) + ')" ' + (att ? 'disabled' : '') +
           ' class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm disabled:opacity-40">' + (att ? 'قبلاً شرکت کرده‌اید' : 'ورود به آزمون') + '</button></div>';
       }).join('') || '<p class="text-sm text-slate-400">آزمون فعالی در دسترس نیست.</p>';
       return '<section class="max-w-7xl mx-auto px-4 py-8 space-y-7">' +
@@ -1614,7 +1614,7 @@
             <h3 class="font-black">مدیریت سؤال‌های آزمون</h3>
             <label class="block text-xs font-bold text-slate-600">انتخاب آزمون
               <select id="question-exam-select" onchange="loadAdminQuestions()" class="mt-1 w-full px-3 py-3 rounded-xl border text-sm">
-                ${activeExams.map(exam => `<option value="${exam.id}">${escapeHtml(exam.title)}</option>`).join('')}
+                ${activeExams.map(exam => `<option value="${escapeHtml(exam.id)}">${escapeHtml(exam.title)}</option>`).join('')}
               </select>
             </label>
             ${activeExams.length ? '' : '<p class="text-sm text-amber-700">ابتدا یک آزمون فعال بسازید.</p>'}
