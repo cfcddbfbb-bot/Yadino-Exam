@@ -1823,7 +1823,7 @@
           if (parsed.protocol === 'https:') safeBg = parsed.href;
         } catch { /* Ignore invalid background URLs. */ }
       }
-      const bg = safeBg ? `background-image:url("${safeBg.replace(/[\\\"\\\\()\\r\\n]/g, '')}");` : '';
+      const bg = safeBg ? `background-image:url(${JSON.stringify(safeBg)});` : '';
       return `border-color:${borderColor};${bg}`;
     }
 
