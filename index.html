@@ -33,6 +33,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <style>
@@ -1031,7 +1032,8 @@
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
-        '<button onclick="printCertificateById(\'' + cert.id + '\')" class="mt-2 px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button></div></div>'
+        '<div class="flex flex-wrap gap-2 mt-2"><button onclick="printCertificateById(\'' + cert.id + '\')" class="px-4 py-1.5 rounded-xl btn-primary text-xs font-bold">چاپ / PDF</button>' +
+        '<button onclick="downloadCertificateImage(\'' + cert.id + '\')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
         const att = myAttempts.find(a => a.examId === exam.id);
@@ -1978,6 +1980,41 @@
           window.addEventListener('pointerup', onUp);
         };
       });
+    }
+
+    async function downloadCertificateImage(certId) {
+      const cert = state.certificates.find(c => c.id === certId);
+      if (!cert) return showToast('گواهی موردنظر پیدا نشد.', 'error');
+      if (typeof window.html2canvas !== 'function') return showToast('ابزار ساخت تصویر هنوز بارگذاری نشده است؛ صفحه را تازه‌سازی و دوباره تلاش کنید.', 'error');
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:848px;overflow:hidden;background:#fff;pointer-events:none;z-index:-1;';
+      const certificateCanvas = document.createElement('div');
+      certificateCanvas.className = 'cert-canvas';
+      certificateCanvas.style.width = '1200px';
+      certificateCanvas.style.height = '848px';
+      certificateCanvas.style.aspectRatio = 'auto';
+      certificateCanvas.style.borderRadius = '0';
+      certificateCanvas.style.boxSizing = 'border-box';
+      certificateCanvas.innerHTML = getCertBackgroundMarkup() + buildCertInnerHTML(cert, false);
+      host.appendChild(certificateCanvas);
+      document.body.appendChild(host);
+      try {
+        const qrSlot = certificateCanvas.querySelector('#cert-qr-slot');
+        if (qrSlot && window.QRCode) { qrSlot.innerHTML = ''; new QRCode(qrSlot, { text: getVerifyUrl(cert.verificationCode), width: 120, height: 120 }); }
+        await new Promise(resolve => setTimeout(resolve, 180));
+        const rendered = await window.html2canvas(certificateCanvas, { scale: 2, useCORS: true, backgroundColor: '#ffffff', width: 1200, height: 848, logging: false });
+        const blob = await new Promise((resolve, reject) => rendered.toBlob(value => value ? resolve(value) : reject(new Error('IMAGE_EXPORT_FAILED')), 'image/png'));
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const safeNumber = String(cert.certificateNumber || 'yadino-certificate').replace(/[^a-z0-9_-]/gi, '-');
+        link.href = url; link.download = 'yadino-' + safeNumber + '.png';
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        showToast('تصویر گواهی دانلود شد؛ آن را در دانلودها یا گالری گوشی پیدا می‌کنید.', 'success');
+      } catch (error) {
+        console.warn('Certificate image export failed:', error);
+        showToast('ساخت تصویر گواهی انجام نشد. اگر قالب از لینک خارجی است، از عکس آپلودشده استفاده کنید.', 'error');
+      } finally { host.remove(); }
     }
 
     function printCertificateById(certId) {
