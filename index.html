@@ -836,8 +836,8 @@
                     <h3 class="text-lg font-extrabold text-slate-900 mb-2">${escapeHtml(exam.title)}</h3>
                     <p class="text-sm text-slate-500 mb-3">${escapeHtml(exam.description)}</p>
                     <div class="text-[11px] text-slate-500 mb-4 space-y-1">
-                      <div>شروع: ${formatFaDate(exam.startsAt)}</div>
-                      <div>پایان: ${formatFaDate(exam.endsAt)}</div>
+                      <div>شروع: ${escapeHtml(formatFaDate(exam.startsAt))}</div>
+                      <div>پایان: ${escapeHtml(formatFaDate(exam.endsAt))}</div>
                     </div>
                   </div>
                   <button onclick="openStudentArea(${escapeJsArg(exam.id)})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
@@ -1069,7 +1069,7 @@
         '<div class="border-t py-3 flex items-center gap-3"><div id="stu-qr-' + cert.id + '" class="p-2 bg-white border rounded-xl shrink-0"></div>' +
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
-        '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
+        '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + escapeHtml(formatFaDate(cert.issuedAt)) + '</div>' +
         '<button onclick="downloadCertificateImage(' + escapeJsArg(cert.id) + ')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
@@ -1121,8 +1121,8 @@
             <h1 class="text-2xl font-black">${escapeHtml(exam.title)}</h1>
             <p class="text-slate-600 text-sm">${escapeHtml(exam.description)}</p>
             <div class="text-xs text-slate-600 bg-slate-50 rounded-2xl p-4 space-y-1">
-              <div>شروع: <strong>${formatFaDate(exam.startsAt)}</strong></div>
-              <div>پایان: <strong>${formatFaDate(exam.endsAt)}</strong></div>
+              <div>شروع: <strong>${escapeHtml(formatFaDate(exam.startsAt))}</strong></div>
+              <div>پایان: <strong>${escapeHtml(formatFaDate(exam.endsAt))}</strong></div>
             </div>
             <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${escapeHtml(exam.rules)}</div>
             ${accessible
@@ -1290,7 +1290,7 @@
           setVerifyResult('<div class="p-4 rounded-xl bg-slate-100 font-bold">گواهی پیدا نشد</div>');
           return;
         }
-        const dateStr = data.issued_at ? ` — تاریخ صدور: ${formatFaDate(data.issued_at)}` : '';
+        const dateStr = data.issued_at ? ` — تاریخ صدور: ${escapeHtml(formatFaDate(data.issued_at))}` : '';
         const content = `${escapeHtml(data.student_name || '')} (${escapeHtml(data.course_name || '')})${dateStr}`;
         const resultHtml = data.valid
           ? `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold space-y-3"><div>گواهی معتبر است — ${content}</div><div class="border-t border-emerald-200 pt-3 text-sm font-semibold">هرگونه کپی‌برداری، جعل یا تغییر در این گواهی فاقد اعتبار است.</div></div>`
@@ -1483,7 +1483,7 @@
       const students = Array.isArray(state.adminStudents) ? state.adminStudents : [];
       return `<div class="glass-card rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">مدیریت دانش‌آموزان</h3><p class="text-xs text-slate-500 mt-1">تعداد حساب‌های ثبت‌شده: <b class="text-brand-700">${state.adminOverview?.yadino_student_accounts ?? students.length}</b></p></div><button onclick="loadAdminStudents()" class="px-4 py-2 rounded-xl btn-primary text-xs font-bold">به‌روزرسانی فهرست</button></div>
-        <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${formatFaDate(student.created_at)}</div></div><button onclick="adminDeleteStudent(${escapeJsArg(student.id)})" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
+        <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${escapeHtml(formatFaDate(student.created_at))}</div></div><button onclick="adminDeleteStudent(${escapeJsArg(student.id)})" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
         <p class="text-xs text-slate-500 leading-6">حذف حساب، دسترسی ورود دانش‌آموز را لغو می‌کند؛ سوابق آزمون‌ها و گواهی‌های قبلی برای حفظ گزارش‌ها باقی می‌مانند.</p>
       </div>`;
     }
@@ -1525,7 +1525,7 @@
       return `<article class="border rounded-xl p-4 space-y-1">
         <div class="font-extrabold">${escapeHtml(row.student_name)} — ${escapeHtml(row.exam_title)}</div>
         <div class="text-xs text-slate-600">وضعیت: ${row.status==='submitted'?'ارسال‌شده':row.status==='in_progress'?'در حال آزمون':escapeHtml(row.status)} | نمره: ${row.score==null?'—':row.score+'%'} | ${row.passed?'قبول':'قبول نشده'}</div>
-        <div class="text-xs text-slate-500">تاریخ شروع: ${formatFaDate(row.started_at)} | تخلفات ثبت‌شده: ${row.violation_count||0}</div>
+        <div class="text-xs text-slate-500">تاریخ شروع: ${escapeHtml(formatFaDate(row.started_at))} | تخلفات ثبت‌شده: ${row.violation_count||0}</div>
         ${row.violations?.length ? `<div class="mt-2 text-xs text-amber-800">جزئیات: ${row.violations.map(v => escapeHtml(v.violation_type)).join('، ')}</div>` : ''}
         ${cert ? `<div class="text-xs font-mono">گواهی: ${escapeHtml(cert.certificate_number)} — ${cert.status==='valid'?'معتبر':'باطل‌شده'}</div>${cert.status==='valid'? `<button onclick="adminRevokeCertificate(${escapeJsArg(cert.id)})" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">ابطال گواهی</button>`:''}` : '<div class="text-xs text-slate-500">گواهی صادر نشده است.</div>'}
       </article>`;
@@ -1596,7 +1596,7 @@
               ${state.exams.map(e => `
                 <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border text-xs">
                   <div><strong>${escapeHtml(e.title || '')}</strong> — وضعیت: <span>${escapeHtml(getExamStatus(e))}</span></div>
-                  <div class="text-slate-500">${formatFaDate(e.startsAt)} تا ${formatFaDate(e.endsAt)}</div>
+                  <div class="text-slate-500">${escapeHtml(formatFaDate(e.startsAt))} تا ${escapeHtml(formatFaDate(e.endsAt))}</div>
                   <div class="text-slate-500">مدت: ${Number(e.durationMinutes)||30} دقیقه | تلاش: ${Number(e.maxAttempts)||1}</div>
                 </div>
               `).join('') || '<p class="text-slate-500 text-sm">هنوز آزمونی در سرور ثبت نشده است.</p>'}
@@ -2003,7 +2003,7 @@
         const item = els[key];
         return `left:${safeCertNumber(item.x, 50, 0, 100)}%;top:${safeCertNumber(item.y, 50, 0, 100)}%;width:${safeCertNumber(item.w, 50, 1, 100)}%;font-size:${safeCertNumber(item.fontSize, 16, 8, 72)}px;color:${safeCertColor(item.color, fallbackColor)};`;
       };
-      const dateText = `تاریخ صدور: ${formatFaDate(cert.issuedAt)}`;
+      const dateText = `تاریخ صدور: ${escapeHtml(formatFaDate(cert.issuedAt))}`;
       const titleText = els.title.text || state.certTemplate.title;
       return `
         <div data-key="title" class="${cls('title')} font-black text-center" style="${styleFor('title', '#6D28D9')}">${escapeHtml(titleText)}</div>
