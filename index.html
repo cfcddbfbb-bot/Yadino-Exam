@@ -832,15 +832,15 @@
               ${filteredExams.length === 0 ? '<div class="col-span-full text-center py-10 text-slate-400 font-bold">آزمونی در این بازه زمانی فعال نیست.</div>' : filteredExams.map(exam => `
                 <div class="exam-card bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
                   <div>
-                    <div class="text-xs font-bold text-brand-700 mb-2">${exam.courseName}</div>
-                    <h3 class="text-lg font-extrabold text-slate-900 mb-2">${exam.title}</h3>
-                    <p class="text-sm text-slate-500 mb-3">${exam.description}</p>
+                    <div class="text-xs font-bold text-brand-700 mb-2">${escapeHtml(exam.courseName)}</div>
+                    <h3 class="text-lg font-extrabold text-slate-900 mb-2">${escapeHtml(exam.title)}</h3>
+                    <p class="text-sm text-slate-500 mb-3">${escapeHtml(exam.description)}</p>
                     <div class="text-[11px] text-slate-500 mb-4 space-y-1">
                       <div>شروع: ${formatFaDate(exam.startsAt)}</div>
                       <div>پایان: ${formatFaDate(exam.endsAt)}</div>
                     </div>
                   </div>
-                  <button onclick="openStudentArea('${exam.id}')" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
+                  <button onclick="openStudentArea(${escapeJsArg(exam.id)})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
                 </div>
               `).join('')}
             </div>
@@ -1070,13 +1070,13 @@
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + formatFaDate(cert.issuedAt) + '</div>' +
-        '<button onclick="downloadCertificateImage(\'' + cert.id + '\')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
+        '<button onclick="downloadCertificateImage(' + escapeJsArg(cert.id) + ')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
         const att = myAttempts.find(a => a.examId === exam.id);
         return '<div class="border rounded-xl p-4"><div class="font-extrabold mb-2">' + escapeHtml(exam.title) + '</div>' +
           (att ? '<div class="text-xs text-emerald-700 mb-2">سابقه شرکت در این آزمون ثبت شده است.</div>' : '') +
-          '<button onclick="startExamAttempt(\'' + exam.id + '\')" ' + (att ? 'disabled' : '') +
+          '<button onclick="startExamAttempt(' + escapeJsArg(exam.id) + ')" ' + (att ? 'disabled' : '') +
           ' class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm disabled:opacity-40">' + (att ? 'قبلاً شرکت کرده‌اید' : 'ورود به آزمون') + '</button></div>';
       }).join('') || '<p class="text-sm text-slate-400">آزمون فعالی در دسترس نیست.</p>';
       return '<section class="max-w-7xl mx-auto px-4 py-8 space-y-7">' +
@@ -1118,15 +1118,15 @@
       return `
         <section class="max-w-3xl mx-auto px-4 py-10">
           <div class="glass-card rounded-3xl p-8 space-y-5">
-            <h1 class="text-2xl font-black">${exam.title}</h1>
-            <p class="text-slate-600 text-sm">${exam.description}</p>
+            <h1 class="text-2xl font-black">${escapeHtml(exam.title)}</h1>
+            <p class="text-slate-600 text-sm">${escapeHtml(exam.description)}</p>
             <div class="text-xs text-slate-600 bg-slate-50 rounded-2xl p-4 space-y-1">
               <div>شروع: <strong>${formatFaDate(exam.startsAt)}</strong></div>
               <div>پایان: <strong>${formatFaDate(exam.endsAt)}</strong></div>
             </div>
-            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${exam.rules}</div>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900">${escapeHtml(exam.rules)}</div>
             ${accessible
-              ? `<button onclick="${state.studentAccount ? `startExamAttempt('${exam.id}')` : `navigate('student-login', {examId:'${exam.id}'})`}" class="w-full py-4 rounded-2xl btn-emerald font-black">${state.studentAccount ? 'شروع آزمون' : 'ورود دانش‌آموز به آزمون'}</button>`
+              ? `<button onclick="${state.studentAccount ? `startExamAttempt(${escapeJsArg(exam.id)})` : `navigate('student-login', {examId:${escapeJsArg(exam.id)}})`}" class="w-full py-4 rounded-2xl btn-emerald font-black">${state.studentAccount ? 'شروع آزمون' : 'ورود دانش‌آموز به آزمون'}</button>`
               : `<div class="w-full py-4 rounded-2xl bg-rose-50 text-rose-700 font-bold text-center">این آزمون خارج از بازه زمانی مجاز است و امکان شروع ندارد.</div>`}
           </div>
         </section>
@@ -1179,7 +1179,7 @@
       return `
         <div class="min-h-screen bg-slate-50">
           <div class="bg-white border-b sticky top-0 z-30 px-4 py-3 flex items-center justify-between">
-            <div class="font-bold text-sm">${exam.title} — ${att.studentName}</div>
+            <div class="font-bold text-sm">${escapeHtml(exam.title)} — ${escapeHtml(att.studentName)}</div>
             <div class="flex items-center gap-3">
               <span class="px-3 py-1 rounded-xl bg-amber-50 text-amber-800 text-xs font-bold">تخلف: <span id="live-violation-count">${att.violationsCount}</span> | جریمه: <span id="live-penalty-sec">${att.penaltySeconds}</span>ث</span>
               <span id="live-timer-display" class="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-mono font-black">--:--</span>
@@ -1427,6 +1427,11 @@
       }[ch]));
     }
 
+    // Encode untrusted values as a quoted JavaScript string inside HTML event attributes.
+    function escapeJsArg(value) {
+      return escapeHtml(JSON.stringify(String(value ?? '')));
+    }
+
     async function refreshAdminOverview() {
       const result = await callAdminApi('overview');
       if (result.error || !result.data?.success) {
@@ -1478,7 +1483,7 @@
       const students = Array.isArray(state.adminStudents) ? state.adminStudents : [];
       return `<div class="glass-card rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-black text-lg">مدیریت دانش‌آموزان</h3><p class="text-xs text-slate-500 mt-1">تعداد حساب‌های ثبت‌شده: <b class="text-brand-700">${state.adminOverview?.yadino_student_accounts ?? students.length}</b></p></div><button onclick="loadAdminStudents()" class="px-4 py-2 rounded-xl btn-primary text-xs font-bold">به‌روزرسانی فهرست</button></div>
-        <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${formatFaDate(student.created_at)}</div></div><button onclick="adminDeleteStudent('${student.id}')" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
+        <div id="admin-students-list" class="space-y-3">${students.length ? students.map(student => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div><div class="font-extrabold">${escapeHtml(student.full_name)}</div><div class="text-xs text-slate-500 mt-1">شناسه: ${escapeHtml(student.student_code)} · عضویت: ${formatFaDate(student.created_at)}</div></div><button onclick="adminDeleteStudent(${escapeJsArg(student.id)})" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">حذف حساب</button></article>`).join('') : '<p class="text-sm text-slate-500 py-5 text-center">برای دریافت فهرست، روی به‌روزرسانی بزنید.</p>'}</div>
         <p class="text-xs text-slate-500 leading-6">حذف حساب، دسترسی ورود دانش‌آموز را لغو می‌کند؛ سوابق آزمون‌ها و گواهی‌های قبلی برای حفظ گزارش‌ها باقی می‌مانند.</p>
       </div>`;
     }
@@ -1522,7 +1527,7 @@
         <div class="text-xs text-slate-600">وضعیت: ${row.status==='submitted'?'ارسال‌شده':row.status==='in_progress'?'در حال آزمون':escapeHtml(row.status)} | نمره: ${row.score==null?'—':row.score+'%'} | ${row.passed?'قبول':'قبول نشده'}</div>
         <div class="text-xs text-slate-500">تاریخ شروع: ${formatFaDate(row.started_at)} | تخلفات ثبت‌شده: ${row.violation_count||0}</div>
         ${row.violations?.length ? `<div class="mt-2 text-xs text-amber-800">جزئیات: ${row.violations.map(v => escapeHtml(v.violation_type)).join('، ')}</div>` : ''}
-        ${cert ? `<div class="text-xs font-mono">گواهی: ${escapeHtml(cert.certificate_number)} — ${cert.status==='valid'?'معتبر':'باطل‌شده'}</div>${cert.status==='valid'? `<button onclick="adminRevokeCertificate('${cert.id}')" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">ابطال گواهی</button>`:''}` : '<div class="text-xs text-slate-500">گواهی صادر نشده است.</div>'}
+        ${cert ? `<div class="text-xs font-mono">گواهی: ${escapeHtml(cert.certificate_number)} — ${cert.status==='valid'?'معتبر':'باطل‌شده'}</div>${cert.status==='valid'? `<button onclick="adminRevokeCertificate(${escapeJsArg(cert.id)})" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">ابطال گواهی</button>`:''}` : '<div class="text-xs text-slate-500">گواهی صادر نشده است.</div>'}
       </article>`;
     }
 
@@ -1609,7 +1614,7 @@
             <h3 class="font-black">مدیریت سؤال‌های آزمون</h3>
             <label class="block text-xs font-bold text-slate-600">انتخاب آزمون
               <select id="question-exam-select" onchange="loadAdminQuestions()" class="mt-1 w-full px-3 py-3 rounded-xl border text-sm">
-                ${activeExams.map(exam => `<option value="${exam.id}">${escapeHtml(exam.title)}</option>`).join('')}
+                ${activeExams.map(exam => `<option value="${escapeHtml(exam.id)}">${escapeHtml(exam.title)}</option>`).join('')}
               </select>
             </label>
             ${activeExams.length ? '' : '<p class="text-sm text-amber-700">ابتدا یک آزمون فعال بسازید.</p>'}
@@ -1665,7 +1670,7 @@
           <ol class="mt-2 grid sm:grid-cols-2 gap-1 text-xs text-slate-600 list-decimal pr-5">
             ${options.map((option, i) => `<li class="${i === question.correct_option ? 'text-emerald-700 font-bold' : ''}">${escapeHtml(option)} ${i === question.correct_option ? '✓ پاسخ صحیح' : ''}</li>`).join('')}
           </ol>
-          <button onclick="adminDeleteQuestion('${question.id}')" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف سؤال</button>
+          <button onclick="adminDeleteQuestion(${escapeJsArg(question.id)})" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف سؤال</button>
         </article>`;
       }).join('');
     }
@@ -1779,7 +1784,7 @@
       return `
         <div class="glass-card rounded-2xl p-6 space-y-4">
           <form onsubmit="adminGenerateCodes(event)" class="flex flex-wrap gap-3 items-end">
-            <select id="gen-exam" class="px-3 py-2.5 rounded-xl border text-sm">${state.exams.map(e => `<option value="${e.id}">${e.title}</option>`).join('')}</select>
+            <select id="gen-exam" class="px-3 py-2.5 rounded-xl border text-sm">${state.exams.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)}</option>`).join('')}</select>
             <input id="gen-count" type="number" min="1" max="100" value="5" class="w-28 px-3 py-2.5 rounded-xl border text-sm" />
             <button class="px-6 py-2.5 rounded-xl btn-primary font-bold text-sm">تولید کد</button>
             ${lastGeneratedRawCodes.length ? `<button type="button" onclick="downloadCSV('yadino-codes.csv',['code','exam_id'],lastGeneratedRawCodes.map(c=>[c.raw,c.examId]))" class="px-5 py-2.5 rounded-xl btn-emerald font-bold text-sm">دانلود CSV</button>` : ''}
