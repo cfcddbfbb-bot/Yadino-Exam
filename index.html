@@ -1789,7 +1789,7 @@
             <button class="px-6 py-2.5 rounded-xl btn-primary font-bold text-sm">تولید کد</button>
             ${lastGeneratedRawCodes.length ? `<button type="button" onclick="downloadCSV('yadino-codes.csv',['code','exam_id'],lastGeneratedRawCodes.map(c=>[c.raw,c.examId]))" class="px-5 py-2.5 rounded-xl btn-emerald font-bold text-sm">دانلود CSV</button>` : ''}
           </form>
-          ${lastGeneratedRawCodes.length ? `<div class="flex flex-wrap gap-2 font-mono text-xs">${lastGeneratedRawCodes.map(c => `<span class="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg">${c.raw}</span>`).join('')}</div>` : ''}
+          ${lastGeneratedRawCodes.length ? `<div class="flex flex-wrap gap-2 font-mono text-xs">${lastGeneratedRawCodes.map(c => `<span class="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg">${escapeHtml(c.raw)}</span>`).join('')}</div>` : ''}
         </div>
       `;
     }
