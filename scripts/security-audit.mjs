@@ -31,6 +31,8 @@ assert.deepEqual(directives.get('form-action'), ["'self'"], 'CSP form targets mu
 assert.ok(!/\*|data:|blob:/i.test(scriptPolicy), 'Script CSP must not allow wildcard, data, or blob script sources.');
 assert.ok(!/\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(/i.test(html + app),
   'Dynamic code execution and document.write are forbidden.');
+assert.ok(!/SUPABASE_SERVICE_ROLE_KEY|service_role|ADMIN_SESSION_SECRET|ADMIN_LOGIN_SECRET|TURNSTILE_SECRET_KEY/i.test(html + app),
+  'Server-only credentials must never appear in frontend source.');
 assert.ok(!/(?:href|src)\s*=\s*["']\s*javascript:/i.test(html + app), 'javascript: URLs are forbidden.');
 assert.ok(/<meta name="referrer" content="no-referrer"/i.test(html), 'Referrer policy meta tag is required.');
 
