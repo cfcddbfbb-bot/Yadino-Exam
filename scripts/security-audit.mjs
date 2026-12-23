@@ -8,6 +8,15 @@ const eventHandlerPattern = /\son(?:click|submit|change|input|keydown|keyup|focu
 const inlineEventHandlers = [...html.matchAll(eventHandlerPattern), ...app.matchAll(eventHandlerPattern)].length;
 const innerHtmlSinks = [...app.matchAll(/\.innerHTML\s*=/g)].length;
 
+const dashboardStart = app.indexOf('function renderStudentDashboard()');
+const dashboardEnd = app.indexOf('function ', dashboardStart + 10);
+assert.ok(dashboardStart >= 0 && dashboardEnd > dashboardStart, 'Student dashboard renderer must be present.');
+const studentDashboard = app.slice(dashboardStart, dashboardEnd);
+assert.ok(studentDashboard.includes("escapeHtml(cert.id)"), 'Certificate DOM identifiers must be HTML-escaped.');
+assert.ok(studentDashboard.includes("escapeHtml(String(att.score ?? '—'))"), 'Student scores must be HTML-escaped before insertion.');
+assert.ok(app.includes('Do not persist the admin bearer token in localStorage/sessionStorage.'), 'Admin bearer tokens must remain memory-only.');
+assert.ok(!/localStorage\\.setItem\\(ADMIN_SESSION_STORAGE_KEY/.test(app), 'Admin bearer tokens must never be written to localStorage.');
+
 const cssPath = 'css/tailwind.css';
 assert.ok(existsSync(cssPath), 'Compiled Tailwind CSS must be generated before deployment.');
 const compiledCss = readFileSync(cssPath, 'utf8');
