@@ -1775,7 +1775,7 @@
     }
 
     function renderAdminEnrollment() {
-      return \`
+      return `
         <div class="space-y-5">
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <h3 class="font-black text-lg">صدور کد ثبت‌نام دانش‌آموز</h3>
@@ -1786,14 +1786,14 @@
               </label>
               <button class="w-full py-3 rounded-xl btn-primary font-bold">صدور کد یک‌بارمصرف (اعتبار ۷ روز)</button>
             </form>
-            \${lastEnrollmentRawCode ? \`<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2"><div class="text-sm font-bold text-emerald-800">کد صادرشده — فقط همین بار قابل مشاهده است</div><div class="font-mono text-lg font-black tracking-wider text-center" dir="ltr">\${escapeHtml(lastEnrollmentRawCode)}</div><button type="button" data-yadino-action="copy-enrollment-code" class="w-full py-2 rounded-lg btn-emerald font-bold text-sm">کپی کد</button></div>\` : ''}
+            ${lastEnrollmentRawCode ? `<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2"><div class="text-sm font-bold text-emerald-800">کد صادرشده — فقط همین بار قابل مشاهده است</div><div class="font-mono text-lg font-black tracking-wider text-center" dir="ltr">${escapeHtml(lastEnrollmentRawCode)}</div><button type="button" data-yadino-action="copy-enrollment-code" class="w-full py-2 rounded-lg btn-emerald font-bold text-sm">کپی کد</button></div>` : ''}
           </div>
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-black">کدهای صادرشده و استفاده‌نشده</h4><button type="button" data-yadino-action="admin-enrollment-codes-refresh" class="px-3 py-2 rounded-xl border text-xs font-bold">به‌روزرسانی</button></div>
-            <div class="space-y-2">\${adminEnrollmentCodes.length ? adminEnrollmentCodes.map(item => \`<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"><div><div class="font-bold">\${escapeHtml(item.intended_name)}</div><div class="font-mono text-xs text-slate-500" dir="ltr">\${escapeHtml(item.code_prefix)}… · انقضا: \${escapeHtml(formatFaDate(item.expires_at))}</div></div><button type="button" data-yadino-action="admin-revoke-enrollment-code" data-code-id="\${escapeHtml(item.id)}" class="px-3 py-2 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">لغو کد</button></div>\`).join('') : '<p class="text-sm text-slate-500">کد فعال و استفاده‌نشده‌ای وجود ندارد.</p>'}</div>
+            <div class="space-y-2">${adminEnrollmentCodes.length ? adminEnrollmentCodes.map(item => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"><div><div class="font-bold">${escapeHtml(item.intended_name)}</div><div class="font-mono text-xs text-slate-500" dir="ltr">${escapeHtml(item.code_prefix)}… · انقضا: ${escapeHtml(formatFaDate(item.expires_at))}</div></div><button type="button" data-yadino-action="admin-revoke-enrollment-code" data-code-id="${escapeHtml(item.id)}" class="px-3 py-2 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">لغو کد</button></div>`).join('') : '<p class="text-sm text-slate-500">کد فعال و استفاده‌نشده‌ای وجود ندارد.</p>'}</div>
           </div>
         </div>
-      \`;
+      `;
     }
 
     async function loadAdminEnrollmentCodes() {
@@ -1822,7 +1822,7 @@
     async function adminRevokeEnrollmentCode(codeId) {
       const item = adminEnrollmentCodes.find(x => x.id === codeId);
       if (!item) return showToast('کد موردنظر پیدا نشد.', 'error');
-      const ok = await showConfirm('لغو کد ثبت‌نام', \`کد مربوط به «\${item.intended_name}» لغو شود؟\`);
+      const ok = await showConfirm('لغو کد ثبت‌نام', `کد مربوط به «${item.intended_name}» لغو شود؟`);
       if (!ok) return;
       const result = await callAdminApi('revoke_enrollment_code', { code_id: codeId });
       if (result.error || !result.data?.success) return showToast('لغو کد ثبت‌نام انجام نشد.', 'error');
