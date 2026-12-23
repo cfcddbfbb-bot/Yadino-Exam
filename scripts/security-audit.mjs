@@ -20,6 +20,21 @@ const scriptPolicy = csp.split(';').find(part => /^\s*script-src\s/.test(part)) 
 assert.ok(scriptPolicy && !/unsafe-inline|unsafe-eval/i.test(scriptPolicy), 'Script CSP must not allow inline scripts or eval.');
 assert.ok(/script-src-attr\s+'none'/i.test(csp), 'Inline script attributes must be blocked by CSP.');
 
+const directives = new Map(csp.split(';').map(part => {
+  const tokens = part.trim().split(/\s+/);
+  return [tokens.shift(), tokens];
+}));
+assert.deepEqual(directives.get('default-src'), ["'self'"], 'CSP default source must remain self-only.');
+assert.deepEqual(directives.get('object-src'), ["'none'"], 'CSP must block plugin content.');
+assert.deepEqual(directives.get('base-uri'), ["'self'"], 'CSP base URI must remain self-only.');
+assert.deepEqual(directives.get('form-action'), ["'self'"], 'CSP form targets must remain self-only.');
+assert.ok(!/\*|data:|blob:/i.test(scriptPolicy), 'Script CSP must not allow wildcard, data, or blob script sources.');
+assert.ok(!/\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(/i.test(html + app),
+  'Dynamic code execution and document.write are forbidden.');
+assert.ok(!/(?:href|src)\s*=\s*["']\s*javascript:/i.test(html + app), 'javascript: URLs are forbidden.');
+assert.ok(/<meta name="referrer" content="no-referrer"/i.test(html), 'Referrer policy meta tag is required.');
+
+
 assert.equal(inlineScriptBlocks.length, 0, 'Inline script blocks must remain disabled.');
 assert.equal(inlineEventHandlers, 0, 'Inline event-handler attributes must be eliminated.');
 assert.ok(!/data-admin-tab="[^"]+"state\\.adminTab/.test(app), 'Admin tab markup must not contain leftover inline handler code.');
