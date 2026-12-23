@@ -570,6 +570,18 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    // Static site navigation uses delegated listeners instead of inline HTML handlers.
+    document.addEventListener('click', event => {
+      const control = event.target instanceof Element ? event.target.closest('[data-yadino-action]') : null;
+      if (!control) return;
+      switch (control.dataset.yadinoAction) {
+        case 'home': navigate('home'); break;
+        case 'verify': navigate('verify'); break;
+        case 'student-area': openStudentArea(); break;
+        case 'admin-login': navigate('admin-login'); break;
+      }
+    });
+
     function render() {
       const root = document.getElementById('app-root');
       if (!root) return;

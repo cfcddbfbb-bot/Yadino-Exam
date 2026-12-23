@@ -146,7 +146,7 @@
 
   <header id="main-header" class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-      <button onclick="navigate('home')" class="flex items-center gap-3 text-right group">
+      <button data-yadino-action="home" class="flex items-center gap-3 text-right group">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-700 to-emerald-500 text-white flex items-center justify-center shadow-lg shadow-brand-700/20 group-hover:scale-105 transition">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2L2 7l10 5 10-5-10-5z"/>
@@ -161,14 +161,14 @@
       </button>
 
       <nav class="flex flex-wrap items-center gap-2">
-        <button onclick="navigate('home')" class="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700 transition">صفحه اصلی</button>
-        <button onclick="navigate('verify')" class="px-3.5 py-2 rounded-xl text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">
+        <button data-yadino-action="home" class="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700 transition">صفحه اصلی</button>
+        <button data-yadino-action="verify" class="px-3.5 py-2 rounded-xl text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">
           <i class="fa-solid fa-qrcode ml-1.5"></i>استعلام گواهی
         </button>
-        <button onclick="openStudentArea()" class="px-4 py-2 rounded-xl text-sm font-bold btn-emerald shadow-sm">
+        <button data-yadino-action="student-area" class="px-4 py-2 rounded-xl text-sm font-bold btn-emerald shadow-sm">
           <i class="fa-solid fa-user-graduate ml-1.5"></i>ورود دانش‌آموزان
         </button>
-        <button onclick="navigate('admin-login')" class="px-4 py-2 rounded-xl text-sm font-bold btn-primary shadow-sm">
+        <button data-yadino-action="admin-login" class="px-4 py-2 rounded-xl text-sm font-bold btn-primary shadow-sm">
           <i class="fa-solid fa-shield-halved ml-1.5"></i>ورود مدیر
         </button>
       </nav>
