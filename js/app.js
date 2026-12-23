@@ -541,7 +541,6 @@
           state.studentAccount = null;
           localStorage.removeItem('yadino_student_account');
           sessionStorage.removeItem('yadino_student_account_token');
-          sessionStorage.removeItem('yadino_student_account_token');
           navigate('student-login');
         } else {
           showToast('اتصال موقتاً برقرار نشد؛ ورود شما حفظ شده است. برای تازه‌سازی اطلاعات دوباره تلاش کنید.', 'warning');
