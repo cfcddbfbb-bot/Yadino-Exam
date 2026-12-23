@@ -588,7 +588,9 @@
       } catch (error) {
         console.error('YADINO_RENDER_ERROR', error);
         state.currentView = 'home';
-        root.innerHTML = '<section style="max-width:720px;margin:32px auto;padding:24px;background:#fff;border:1px solid #fecaca;border-radius:16px;text-align:center;direction:rtl;font-family:Tahoma,sans-serif"><h2 style="font-size:20px;font-weight:bold;color:#991b1b;margin-bottom:12px">خطا در نمایش یادینو</h2><p style="color:#475569;margin-bottom:16px">صفحه نتوانست بارگذاری شود. لطفاً پیام خطای زیر را برای پشتیبانی بفرست.</p><pre id="yadino-render-error" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;direction:ltr;background:#f8fafc;padding:12px;border-radius:8px;color:#991b1b"></pre><button onclick="location.reload()" style="margin-top:16px;padding:10px 18px;background:#6d28d9;color:white;border-radius:10px">تلاش دوباره</button></section>';
+        root.innerHTML = '<section style="max-width:720px;margin:32px auto;padding:24px;background:#fff;border:1px solid #fecaca;border-radius:16px;text-align:center;direction:rtl;font-family:Tahoma,sans-serif"><h2 style="font-size:20px;font-weight:bold;color:#991b1b;margin-bottom:12px">خطا در نمایش یادینو</h2><p style="color:#475569;margin-bottom:16px">صفحه نتوانست بارگذاری شود. لطفاً پیام خطای زیر را برای پشتیبانی بفرست.</p><pre id="yadino-render-error" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;direction:ltr;background:#f8fafc;padding:12px;border-radius:8px;color:#991b1b"></pre><button id="yadino-retry-render" type="button" style="margin-top:16px;padding:10px 18px;background:#6d28d9;color:white;border-radius:10px">تلاش دوباره</button></section>';
+        const retryButton = document.getElementById('yadino-retry-render');
+        if (retryButton) retryButton.addEventListener('click', () => window.location.reload(), { once: true });
         const errorBox = document.getElementById('yadino-render-error');
         if (errorBox) errorBox.textContent = String(error && (error.stack || error.message) || error);
       }
