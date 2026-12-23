@@ -1673,12 +1673,67 @@
     function handleCertBgFile(input) {
       const file = input.files && input.files[0];
       if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        showToast('لطفاً یک فایل تصویری معتبر انتخاب کنید.', 'error');
+        input.value = '';
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        showToast('حجم تصویر بیشتر از ۱۵ مگابایت است. لطفاً تصویر کوچک‌تری انتخاب کنید.', 'error');
+        input.value = '';
+        return;
+      }
       const reader = new FileReader();
+      reader.onerror = () => {
+        showToast('خواندن تصویر ناموفق بود. دوباره انتخاب کنید.', 'error');
+        input.value = '';
+      };
       reader.onload = () => {
-        state.certTemplate.bgImage = reader.result;
-        saveState();
-        showToast('قالب تصویری گواهی اعمال شد.', 'success');
-        render();
+        const image = new Image();
+        image.onerror = () => {
+          showToast('فایل تصویر قابل باز شدن نیست.', 'error');
+          input.value = '';
+        };
+        image.onload = () => {
+          const maxWidth = 1800;
+          const maxHeight = 1273;
+          const scale = Math.min(1, maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext('2d');
+          if (!context) {
+            showToast('پردازش تصویر در این مرورگر پشتیبانی نمی‌شود.', 'error');
+            input.value = '';
+            return;
+          }
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          let compressed = canvas.toDataURL('image/jpeg', 0.82);
+          if (compressed.length > 2_400_000) compressed = canvas.toDataURL('image/jpeg', 0.68);
+          if (compressed.length > 2_400_000) {
+            showToast('حجم تصویر پس از فشرده‌سازی هنوز زیاد است؛ تصویر ساده‌تر یا کوچک‌تری انتخاب کنید.', 'error');
+            input.value = '';
+            return;
+          }
+          const previous = state.certTemplate.bgImage;
+          state.certTemplate.bgImage = compressed;
+          saveState();
+          try {
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            if (saved.certTemplate?.bgImage !== compressed) throw new Error('STORAGE_NOT_UPDATED');
+          } catch {
+            state.certTemplate.bgImage = previous;
+            showToast('فضای ذخیره‌سازی مرورگر کافی نیست؛ ابتدا کمی فضای سایت را آزاد کنید.', 'error');
+            input.value = '';
+            return;
+          }
+          input.value = '';
+          showToast('قالب انتخاب‌شده با موفقیت روی گواهی اعمال شد.', 'success');
+          render();
+        };
+        image.src = reader.result;
       };
       reader.readAsDataURL(file);
     }
