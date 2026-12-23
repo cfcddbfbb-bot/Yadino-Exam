@@ -516,7 +516,8 @@
       if (!state.studentAccount) {
         try {
           const saved = localStorage.getItem('yadino_student_account');
-          if (saved) state.studentAccount = JSON.parse(saved);
+          const accountToken = sessionStorage.getItem('yadino_student_account_token');
+          if (saved && accountToken) state.studentAccount = { ...JSON.parse(saved), account_token: accountToken };
         } catch { state.studentAccount = null; }
       }
       const accountToken = state.studentAccount?.account_token;
@@ -539,6 +540,8 @@
         if (['INVALID_ACCOUNT_TOKEN','ACCOUNT_SESSION_EXPIRED','UNAUTHORIZED','ACCOUNT_LOGIN_REQUIRED'].includes(err.message)) {
           state.studentAccount = null;
           localStorage.removeItem('yadino_student_account');
+          sessionStorage.removeItem('yadino_student_account_token');
+          sessionStorage.removeItem('yadino_student_account_token');
           navigate('student-login');
         } else {
           showToast('اتصال موقتاً برقرار نشد؛ ورود شما حفظ شده است. برای تازه‌سازی اطلاعات دوباره تلاش کنید.', 'warning');
@@ -725,7 +728,8 @@
         studentTurnstileToken = null;
         if (!result.success || !result.account_token || !result.account) throw new Error('ACCOUNT_AUTH_FAILED');
         state.studentAccount = { ...result.account, account_token: result.account_token, expires_at: result.expires_at };
-        localStorage.setItem('yadino_student_account', JSON.stringify(state.studentAccount));
+        sessionStorage.setItem('yadino_student_account_token', result.account_token);
+        localStorage.setItem('yadino_student_account', JSON.stringify({ ...state.studentAccount, account_token: undefined }));
         const dashboard = await studentApi('dashboard', { account_token: state.studentAccount.account_token });
         state.studentDashboardData = mapStudentDashboard(dashboard);
         showToast(action === 'register' ? 'حساب شما با موفقیت ساخته شد.' : 'با موفقیت وارد حساب شدید.', 'success');
@@ -809,7 +813,8 @@
         if (!result.success || !result.account_token || !result.expires_at) throw new Error('PASSWORD_CHANGE_FAILED');
         state.studentAccount.account_token = result.account_token;
         state.studentAccount.expires_at = result.expires_at;
-        localStorage.setItem('yadino_student_account', JSON.stringify(state.studentAccount));
+        sessionStorage.setItem('yadino_student_account_token', result.account_token);
+        localStorage.setItem('yadino_student_account', JSON.stringify({ ...state.studentAccount, account_token: undefined }));
         if (currentInput) currentInput.value = '';
         if (newInput) newInput.value = '';
         if (confirmInput) confirmInput.value = '';
@@ -843,6 +848,7 @@
       state.studentAccount = null; state.studentSession = null;
       state.studentDashboardData = { attempts: [], certificates: [] };
       localStorage.removeItem('yadino_student_account');
+      sessionStorage.removeItem('yadino_student_account_token');
       sessionStorage.removeItem('yadino_student_session');
       sessionStorage.removeItem('yadino_exam_recovery');
       navigate('home');
@@ -1926,8 +1932,9 @@
       try {
         if (await adminRestore) return;
         const saved = localStorage.getItem('yadino_student_account');
-        if (saved) {
-          state.studentAccount = JSON.parse(saved);
+        const accountToken = sessionStorage.getItem('yadino_student_account_token');
+        if (saved && accountToken) {
+          state.studentAccount = { ...JSON.parse(saved), account_token: accountToken };
           const dashboard = await studentApi('dashboard', { account_token: state.studentAccount.account_token });
           state.studentDashboardData = mapStudentDashboard(dashboard);
         }
