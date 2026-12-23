@@ -23,12 +23,15 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Validate HTML and inline JavaScript
+      - name: Validate HTML and JavaScript
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('index.html', 'utf8');
+          const appPath = 'js/app.js';
+          const app = fs.existsSync(appPath) ? fs.readFileSync(appPath, 'utf8') : '';
 
+          const source = html + '\n' + app;
           const required = [
             '<!DOCTYPE html',
             '<html',
@@ -39,7 +42,7 @@ jobs:
             'verify_certificate'
           ];
           for (const token of required) {
-            if (!html.toLowerCase().includes(token.toLowerCase())) {
+            if (!source.toLowerCase().includes(token.toLowerCase())) {
               console.error('Missing required frontend marker:', token);
               process.exitCode = 1;
             }
@@ -52,11 +55,6 @@ jobs:
 
           const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
             .filter((match) => !/\bsrc\s*=/.test(match[1]));
-          if (scripts.length === 0) {
-            console.error('No inline JavaScript was found');
-            process.exitCode = 1;
-          }
-
           for (let i = 0; i < scripts.length; i++) {
             try {
               new Function(scripts[i][2]);
@@ -66,11 +64,23 @@ jobs:
             }
           }
 
-          if (/service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(html)) {
-            console.error('A server-only Supabase credential marker appears in frontend HTML');
+          if (!app) {
+            console.error('External application script js/app.js is missing or empty');
+            process.exitCode = 1;
+          } else {
+            try {
+              new Function(app);
+            } catch (error) {
+              console.error('External application script has a syntax error:', error.message);
+              process.exitCode = 1;
+            }
+          }
+
+          if (/service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(html + app)) {
+            console.error('A server-only Supabase credential marker appears in frontend source');
             process.exitCode = 1;
           }
 
           if (process.exitCode) process.exit(process.exitCode);
-          console.log(`Validated HTML and ${scripts.length} inline JavaScript block(s).`);
+          console.log(`Validated HTML, ${scripts.length} inline script block(s), and external application JavaScript.`);
           NODE
