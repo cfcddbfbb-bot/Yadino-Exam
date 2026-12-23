@@ -88,7 +88,7 @@ async function checkPwnedPassword(password: string): Promise<"safe" | "pwned" | 
     });
     if (!response.ok) return "unavailable";
     const body = await response.text();
-    for (const line of body.split(/\\r?\\n/)) {
+    for (const line of body.split(/\r?\n/)) {
       const [candidate, countText] = line.trim().split(":");
       if (candidate?.toUpperCase() === suffix && Number(countText) > 0) return "pwned";
     }
