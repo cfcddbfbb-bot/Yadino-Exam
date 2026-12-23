@@ -1293,7 +1293,7 @@
         const dateStr = data.issued_at ? ` — تاریخ صدور: ${formatFaDate(data.issued_at)}` : '';
         const content = `${escapeHtml(data.student_name || '')} (${escapeHtml(data.course_name || '')})${dateStr}`;
         const resultHtml = data.valid
-          ? `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold">گواهی معتبر است — ${content}</div>`
+          ? `<div class="p-4 rounded-xl bg-emerald-50 text-emerald-800 font-bold space-y-3"><div>گواهی معتبر است — ${content}</div><div class="border-t border-emerald-200 pt-3 text-sm font-semibold">هرگونه کپی‌برداری، جعل یا تغییر در این گواهی فاقد اعتبار است.</div></div>`
           : `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 font-bold">این گواهی باطل شده است — ${content}</div>`;
         setVerifyResult(resultHtml);
       } catch (err) {
@@ -2089,11 +2089,11 @@
       initializeSupabaseClient();
       const token = new URLSearchParams(window.location.search).get('token');
       if (token) {
+        // Certificate verification is a standalone public route. Do not run the
+        // home-page connection refresh here: it used to rebuild the page while
+        // the QR lookup was in flight and could discard the visible result.
         state.pendingVerifyToken = token;
         navigate('verify');
-        checkSupabaseConnection().then(() => {
-          if (state.currentView === 'verify') render();
-        });
         return;
       }
 
