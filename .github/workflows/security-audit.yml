@@ -1,0 +1,17 @@
+name: YADINO security baseline
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  static-security-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: دریافت کد مخزن
+        uses: actions/checkout@v4
+      - name: بررسی ساختار JavaScript
+        run: node --check js/app.js
+      - name: اجرای کنترل‌های پایه امنیتی
+        run: node scripts/security-audit.mjs
