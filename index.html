@@ -854,6 +854,65 @@
       return { attempts, certificates };
     }
 
+    async function handleStudentPasswordChange(e) {
+      e.preventDefault();
+      if (!state.studentAccount || !state.studentAccount.account_token) {
+        showToast('ابتدا وارد حساب دانش‌آموزی شوید.', 'error');
+        return navigate('student-login');
+      }
+      const currentInput = document.getElementById('stu-current-password');
+      const newInput = document.getElementById('stu-new-password');
+      const confirmInput = document.getElementById('stu-confirm-password');
+      const button = document.getElementById('student-password-change-submit');
+      const currentPassword = currentInput?.value || '';
+      const newPassword = newInput?.value || '';
+      const confirmPassword = confirmInput?.value || '';
+      if (newPassword !== confirmPassword) {
+        showToast('رمز جدید و تکرار آن یکسان نیستند.', 'error');
+        return;
+      }
+      if (newPassword.length < 12 || newPassword.length > 128) {
+        showToast('رمز جدید باید حداقل ۱۲ و حداکثر ۱۲۸ نویسه باشد.', 'error');
+        return;
+      }
+      if (button) { button.disabled = true; button.textContent = 'در حال تغییر رمز...'; }
+      try {
+        const result = await studentApi('change_password', {
+          account_token: state.studentAccount.account_token,
+          current_password: currentPassword,
+          new_password: newPassword
+        });
+        if (!result.success || !result.account_token || !result.expires_at) throw new Error('PASSWORD_CHANGE_FAILED');
+        state.studentAccount.account_token = result.account_token;
+        state.studentAccount.expires_at = result.expires_at;
+        localStorage.setItem('yadino_student_account', JSON.stringify(state.studentAccount));
+        if (currentInput) currentInput.value = '';
+        if (newInput) newInput.value = '';
+        if (confirmInput) confirmInput.value = '';
+        showToast('رمز عبور با موفقیت تغییر کرد؛ نشست‌های قبلی باطل شدند.', 'success');
+      } catch (err) {
+        const messages = {
+          INVALID_CURRENT_PASSWORD: 'رمز فعلی درست نیست.',
+          INVALID_NEW_PASSWORD: 'رمز جدید باید حداقل ۱۲ نویسه باشد.',
+          PASSWORD_UNCHANGED: 'رمز جدید باید با رمز فعلی متفاوت باشد.',
+          PASSWORD_PWNED: 'این رمز در نشت‌های اطلاعاتی دیده شده است؛ رمز دیگری انتخاب کنید.',
+          PASSWORD_CHECK_UNAVAILABLE: 'بررسی امنیت رمز موقتاً در دسترس نیست؛ بعداً دوباره تلاش کنید.',
+          PASSWORD_CHANGE_UNAVAILABLE: 'اطلاعات حساب فعلاً در دسترس نیست.',
+          PASSWORD_CHANGE_FAILED: 'تغییر رمز انجام نشد؛ رمز فعلی شما بدون تغییر باقی مانده است.',
+          API_RATE_LIMITED: 'تعداد درخواست‌ها زیاد است؛ یک ساعت بعد دوباره تلاش کنید.',
+          ACCOUNT_SESSION_EXPIRED: 'نشست شما منقضی شده است؛ دوباره وارد شوید.'
+        };
+        showToast(messages[err.message] || 'تغییر رمز انجام نشد؛ دوباره تلاش کنید.', 'error');
+        if (err.message === 'ACCOUNT_SESSION_EXPIRED') {
+          state.studentAccount = null;
+          localStorage.removeItem('yadino_student_account');
+          navigate('student-login');
+        }
+      } finally {
+        if (button?.isConnected) { button.disabled = false; button.textContent = 'تغییر رمز عبور'; }
+      }
+    }
+
     async function handleStudentLogout() {
       const token = state.studentAccount && state.studentAccount.account_token;
       try { if (token) await studentApi('logout', { account_token: token }); } catch {}
@@ -901,6 +960,13 @@
         '<div class="text-xs text-slate-500 mb-3">تعداد آزمون‌های ثبت‌شده: ' + myAttempts.length + '</div>' + attemptHtml + '</div>' +
         '<div class="glass-card rounded-2xl p-5"><div class="font-black text-lg mb-1">گواهی‌های من</div>' +
         '<div class="text-xs text-slate-500 mb-3">تعداد گواهی‌ها: ' + myCerts.length + '</div>' + certHtml + '</div></div>' +
+        '<div class="glass-card rounded-2xl p-5 space-y-3"><h3 class="font-black text-lg">امنیت حساب</h3>' +
+        '<p class="text-xs text-slate-500">برای تغییر رمز، رمز فعلی را تأیید کنید. رمز جدید باید حداقل ۱۲ نویسه داشته باشد و در فهرست رمزهای افشاشده نباشد.</p>' +
+        '<form onsubmit="handleStudentPasswordChange(event)" class="grid md:grid-cols-3 gap-3">' +
+        '<label class="block text-sm font-bold text-slate-700">رمز فعلی<input id="stu-current-password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
+        '<label class="block text-sm font-bold text-slate-700">رمز جدید<input id="stu-new-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
+        '<label class="block text-sm font-bold text-slate-700">تکرار رمز جدید<input id="stu-confirm-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
+        '<button id="student-password-change-submit" type="submit" class="md:col-span-3 px-5 py-3 rounded-xl btn-primary font-bold text-sm">تغییر رمز عبور</button></form></div>' +
         '<div class="glass-card rounded-2xl p-5"><h3 class="font-black text-lg mb-3">آزمون‌های قابل شرکت</h3>' +
         '<div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">' + examHtml + '</div></div></section>';
     }
