@@ -582,6 +582,21 @@
       }
     });
 
+    document.addEventListener('submit', event => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || !form.dataset.yadinoSubmit) return;
+      event.preventDefault();
+      switch (form.dataset.yadinoSubmit) {
+        case 'student-auth': handleStudentAccountAuth(event); break;
+        case 'student-password': handleStudentPasswordChange(event); break;
+        case 'certificate-verify': handleVerifyCert(event); break;
+        case 'admin-login': handleAdminLogin(event); break;
+        case 'admin-create-exam': adminCreateExam(event); break;
+        case 'admin-create-question': adminCreateQuestion(event); break;
+        case 'admin-generate-codes': adminGenerateCodes(event); break;
+      }
+    });
+
     function render() {
       const root = document.getElementById('app-root');
       if (!root) return;
