@@ -577,7 +577,12 @@
       switch (control.dataset.yadinoAction) {
         case 'home': navigate('home'); break;
         case 'verify': navigate('verify'); break;
-        case 'student-area': openStudentArea(); break;
+        case 'student-area': openStudentArea(control.dataset.examId || null); break;
+        case 'certificate-download': downloadCertificateImage(control.dataset.certificateId); break;
+        case 'start-exam': startExamAttempt(control.dataset.examId); break;
+        case 'student-logout': handleStudentLogout(); break;
+        case 'final-submit': confirmFinalSubmit(); break;
+        case 'admin-delete-question': adminDeleteQuestion(control.dataset.questionId); break;
         case 'admin-login': navigate('admin-login'); break;
         case 'admin-puzzle-reload': loadAdminPuzzle(); break;
         case 'admin-logout': logoutAdmin(); break;
@@ -649,7 +654,7 @@
           <div class="relative z-10 max-w-7xl mx-auto text-center lg:text-right">
             <h1 class="text-3xl sm:text-5xl font-black leading-tight mb-4 text-transparent bg-clip-text bg-gradient-to-l from-violet-300 via-fuchsia-400 to-indigo-300 drop-shadow-[0_3px_16px_rgba(192,132,252,0.55)]">برگزاری امن آزمون و صدور آنی گواهی با یادینو</h1>
             <div class="flex flex-wrap gap-3">
-              <button onclick="openStudentArea()" class="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold">ورود دانش‌آموز به آزمون</button>
+              <button data-yadino-action="student-area" class="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold">ورود دانش‌آموز به آزمون</button>
             </div>
           </div>
         </section>
@@ -677,7 +682,7 @@
                       <div>پایان: ${escapeHtml(formatFaDate(exam.endsAt))}</div>
                     </div>
                   </div>
-                  <button onclick="openStudentArea(${escapeJsArg(exam.id)})" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
+                  <button data-yadino-action="student-area" data-exam-id="${escapeHtml(exam.id)}" class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm">ورود دانش‌آموز به آزمون</button>
                 </div>
               `).join('')}
             </div>
@@ -910,20 +915,20 @@
         '<div class="min-w-0"><div class="font-extrabold text-sm">' + escapeHtml(cert.courseName) + '</div>' +
         '<div class="text-xs font-mono text-slate-500">' + escapeHtml(cert.certificateNumber) + '</div>' +
         '<div class="text-xs text-slate-500 mt-1">تاریخ صدور: ' + escapeHtml(formatFaDate(cert.issuedAt)) + '</div>' +
-        '<button onclick="downloadCertificateImage(' + escapeJsArg(cert.id) + ')" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
+        '<button data-yadino-action="certificate-download" data-certificate-id="' + escapeHtml(cert.id) + '" class="px-4 py-1.5 rounded-xl btn-emerald text-xs font-bold"><i class="fa-solid fa-download ml-1"></i>دانلود تصویر گواهی</button></div></div></div>'
       ).join('') : '<p class="text-sm text-slate-400 py-3">هنوز گواهی‌ای دریافت نکرده‌اید.</p>';
       const examHtml = state.exams.filter(e => isExamAccessible(e)).map(exam => {
         const att = myAttempts.find(a => a.examId === exam.id);
         return '<div class="border rounded-xl p-4"><div class="font-extrabold mb-2">' + escapeHtml(exam.title) + '</div>' +
           (att ? '<div class="text-xs text-emerald-700 mb-2">سابقه شرکت در این آزمون ثبت شده است.</div>' : '') +
-          '<button onclick="startExamAttempt(' + escapeJsArg(exam.id) + ')" ' + (att ? 'disabled' : '') +
+          '<button data-yadino-action="start-exam" data-exam-id="' + escapeHtml(exam.id) + '" ' + (att ? 'disabled' : '') +
           ' class="w-full py-2.5 rounded-xl btn-primary font-bold text-sm disabled:opacity-40">' + (att ? 'قبلاً شرکت کرده‌اید' : 'ورود به آزمون') + '</button></div>';
       }).join('') || '<p class="text-sm text-slate-400">آزمون فعالی در دسترس نیست.</p>';
       return '<section class="max-w-7xl mx-auto px-4 py-8 space-y-7">' +
         '<div class="glass-card rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4"><div>' +
         '<div class="text-xs font-bold text-emerald-600">حساب دانش‌آموزی من</div><h2 class="text-2xl font-black">' + escapeHtml(fullName) + '</h2>' +
         '<div class="text-sm text-slate-500 mt-1">شناسه دانش‌آموزی: <b dir="ltr" class="text-brand-700">' + escapeHtml(state.studentAccount.student_code || '') + '</b></div></div>' +
-        '<button onclick="handleStudentLogout()" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm">خروج از حساب</button></div>' +
+        '<button data-yadino-action="student-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm">خروج از حساب</button></div>' +
         '<div class="grid md:grid-cols-2 gap-5"><div class="glass-card rounded-2xl p-5"><div class="font-black text-lg mb-1">سوابق آزمون‌ها</div>' +
         '<div class="text-xs text-slate-500 mb-3">تعداد آزمون‌های ثبت‌شده: ' + myAttempts.length + '</div>' + attemptHtml + '</div>' +
         '<div class="glass-card rounded-2xl p-5"><div class="font-black text-lg mb-1">گواهی‌های من</div>' +
@@ -1037,7 +1042,7 @@
               <div class="flex justify-between pt-4">
                 <button onclick="state.activeAttempt.currentIndex=Math.max(0,state.activeAttempt.currentIndex-1); render();" class="px-5 py-2.5 rounded-xl border font-bold text-sm">قبلی</button>
                 ${att.currentIndex === questions.length - 1
-                  ? `<button onclick="confirmFinalSubmit()" class="px-6 py-2.5 rounded-xl btn-emerald font-bold text-sm">ارسال نهایی</button>`
+                  ? `<button data-yadino-action="final-submit" class="px-6 py-2.5 rounded-xl btn-emerald font-bold text-sm">ارسال نهایی</button>`
                   : `<button onclick="state.activeAttempt.currentIndex=Math.min(${questions.length - 1},state.activeAttempt.currentIndex+1); render();" class="px-5 py-2.5 rounded-xl btn-primary font-bold text-sm">بعدی</button>`}
               </div>
             </div>
@@ -1522,7 +1527,7 @@
           <ol class="mt-2 grid sm:grid-cols-2 gap-1 text-xs text-slate-600 list-decimal pr-5">
             ${options.map((option, i) => `<li class="${i === question.correct_option ? 'text-emerald-700 font-bold' : ''}">${escapeHtml(option)} ${i === question.correct_option ? '✓ پاسخ صحیح' : ''}</li>`).join('')}
           </ol>
-          <button onclick="adminDeleteQuestion(${escapeJsArg(question.id)})" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف سؤال</button>
+          <button data-yadino-action="admin-delete-question" data-question-id="${escapeHtml(question.id)}" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف سؤال</button>
         </article>`;
       }).join('');
     }
