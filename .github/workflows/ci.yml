@@ -30,8 +30,10 @@ jobs:
           const html = fs.readFileSync('index.html', 'utf8');
           const appPath = 'js/app.js';
           const app = fs.existsSync(appPath) ? fs.readFileSync(appPath, 'utf8') : '';
+          const tailwindPath = 'js/tailwind-config.js';
+          const tailwindConfig = fs.existsSync(tailwindPath) ? fs.readFileSync(tailwindPath, 'utf8') : '';
 
-          const source = html + '\n' + app;
+          const source = html + '\n' + app + '\n' + tailwindConfig;
           const required = [
             '<!DOCTYPE html',
             '<html',
@@ -76,7 +78,19 @@ jobs:
             }
           }
 
-          if (/service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(html + app)) {
+          if (!tailwindConfig) {
+            console.error('External Tailwind configuration js/tailwind-config.js is missing or empty');
+            process.exitCode = 1;
+          } else {
+            try {
+              new Function(tailwindConfig);
+            } catch (error) {
+              console.error('External Tailwind configuration has a syntax error:', error.message);
+              process.exitCode = 1;
+            }
+          }
+
+          if (/service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(source)) {
             console.error('A server-only Supabase credential marker appears in frontend source');
             process.exitCode = 1;
           }
