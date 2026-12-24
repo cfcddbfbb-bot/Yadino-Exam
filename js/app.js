@@ -849,7 +849,7 @@
     }
 
     async function issueStudentEnrollmentCode(button) {
-      const fullName = document.getElementById('stu-fullname')?.value.trim().replace(/\\s+/g, ' ') || '';
+      const fullName = document.getElementById('stu-fullname')?.value.trim().replace(/\s+/g, ' ') || '';
       const codeInput = document.getElementById('stu-enrollment-code');
       if (fullName.length < 2 || fullName.length > 180) return showToast('ابتدا نام و نام خانوادگی معتبر را وارد کنید.', 'error');
       if (!studentTurnstileToken) return showToast('ابتدا تأیید امنیتی Cloudflare را انجام دهید.', 'warning');
