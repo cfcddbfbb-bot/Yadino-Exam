@@ -629,7 +629,7 @@
           break;
         }
         case 'admin-tab': {
-          const allowed = ['dashboard', 'students', 'exams', 'questions', 'codes', 'enrollment', 'results', 'designer'];
+          const allowed = ['dashboard', 'students', 'exams', 'questions', 'codes', 'results', 'designer'];
           const tab = control.dataset.adminTab;
           if (!allowed.includes(tab)) break;
           state.adminTab = tab; render();
