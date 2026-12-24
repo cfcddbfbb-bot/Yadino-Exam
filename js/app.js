@@ -599,6 +599,7 @@
           if (['login', 'register'].includes(control.dataset.mode)) { studentAuthMode = control.dataset.mode; render(); }
           break;
         case 'student-puzzle-reload': loadStudentPuzzle(); break;
+        case 'student-issue-enrollment-code': issueStudentEnrollmentCode(control); break;
         case 'exam-access':
           if (control.dataset.examId) {
             if (state.studentAccount) startExamAttempt(control.dataset.examId);
@@ -797,7 +798,8 @@
         '<button type="button" data-yadino-action="student-auth-mode" data-mode="register" class="py-2.5 rounded-lg text-sm font-bold ' + (isRegister ? 'bg-white text-brand-700 shadow' : 'text-slate-500') + '">ثبت‌نام</button></div>' +
         '<form data-yadino-submit="student-auth" class="space-y-4">' +
         (isRegister
-          ? '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>'
+          ? '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
+            '<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 space-y-2"><p class="text-xs leading-6 text-slate-600">ابتدا نام خود را وارد کن و دکمه دریافت کد را بزن. کد فقط برای همین نام صادر می‌شود و ۷ روز اعتبار دارد.</p><button type="button" data-yadino-action="student-issue-enrollment-code" id="student-enrollment-issue" class="w-full rounded-lg bg-indigo-600 text-white py-2.5 text-sm font-bold">دریافت کد ثبت‌نام</button><label class="block text-sm font-bold text-slate-700">کد یک‌بارمصرف ثبت‌نام<input id="stu-enrollment-code" type="text" required minlength="8" maxlength="32" dir="ltr" autocapitalize="characters" autocomplete="one-time-code" placeholder="YDE-XXXX-XXXX-XXXX" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono tracking-wider uppercase" /></label></div>'
           : '<label class="block text-sm font-bold text-slate-700">شناسه دانش‌آموزی<input id="stu-student-code" type="text" required minlength="9" maxlength="32" dir="ltr" autocapitalize="characters" autocomplete="username" placeholder="YD-000001" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono tracking-wider" /></label>') +
         '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="' + (isRegister ? '12' : '8') + '" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="' + (isRegister ? 'حداقل ۱۲ نویسه؛ رمز تکراری یا افشاشده پذیرفته نمی‌شود' : 'رمز عبور حساب شما') + '" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div><div id="student-turnstile-widget" class="flex justify-center"></div><div id="student-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div><button type="button" data-yadino-action="student-puzzle-reload" class="text-xs font-bold text-emerald-700 underline">بارگذاری دوباره CAPTCHA</button></div>' +
@@ -854,18 +856,49 @@
       }
     }
 
+    async function issueStudentEnrollmentCode(control) {
+      if (studentAuthMode !== 'register') return;
+      const fullName = (document.getElementById('stu-fullname')?.value || '').trim().replace(/\s+/g, ' ');
+      const button = control || document.getElementById('student-enrollment-issue');
+      if (fullName.length < 2 || fullName.length > 180) return showToast('ابتدا نام و نام خانوادگی معتبر را وارد کنید.', 'error');
+      if (!studentTurnstileToken) return showToast('ابتدا تأیید امنیتی Cloudflare را انجام بده.', 'error');
+      if (button) { button.disabled = true; button.textContent = 'در حال صدور کد...'; }
+      try {
+        const result = await studentApi('issue_enrollment_code', { full_name: fullName, turnstile_token: studentTurnstileToken });
+        studentTurnstileToken = null;
+        if (!result.success || !result.code) throw new Error('ENROLLMENT_CODE_ISSUE_FAILED');
+        const field = document.getElementById('stu-enrollment-code');
+        if (field) field.value = result.code;
+        showToast('کد ثبت‌نام صادر شد و در کادر قرار گرفت. آن را برای خودت نگه دار.', 'success');
+      } catch (err) {
+        const messages = {
+          CAPTCHA_REQUIRED: 'ابتدا تأیید امنیتی Cloudflare را انجام بده.',
+          CAPTCHA_INVALID: 'تأیید امنیتی معتبر نیست؛ دوباره تلاش کن.',
+          CAPTCHA_NOT_CONFIGURED: 'تنظیم امنیتی سرور هنوز کامل نشده است.',
+          API_RATE_LIMITED: 'درخواست دریافت کد بیش از حد تکرار شده؛ یک ساعت بعد دوباره تلاش کن.',
+          ENROLLMENT_CODE_ISSUE_FAILED: 'صدور کد انجام نشد؛ کمی بعد دوباره تلاش کن.',
+          INVALID_INPUT: 'نام و نام خانوادگی معتبر وارد کن.'
+        };
+        showToast(messages[err.message] || 'دریافت کد ثبت‌نام ناموفق بود.', 'error');
+      } finally {
+        await loadStudentPuzzle();
+        if (button?.isConnected) { button.disabled = false; button.textContent = 'دریافت کد ثبت‌نام'; }
+      }
+    }
+
     async function handleStudentAccountAuth(e) {
       e.preventDefault();
       const fullName = studentAuthMode === 'register' ? document.getElementById('stu-fullname').value.trim().replace(/\s+/g, ' ') : '';
       const studentCode = studentAuthMode === 'login' ? (document.getElementById('stu-student-code')?.value || '').trim().toUpperCase() : '';
+      const enrollmentCode = studentAuthMode === 'register' ? (document.getElementById('stu-enrollment-code')?.value || '').trim().toUpperCase() : '';
       const password = document.getElementById('stu-password').value;
       const button = document.getElementById('student-auth-submit');
-      if ((studentAuthMode === 'register' && fullName.length < 2) || (studentAuthMode === 'login' && !/^YD-[0-9]{6,}$/.test(studentCode)) || password.length < (studentAuthMode === 'register' ? 12 : 8)) return showToast(studentAuthMode === 'register' ? 'نام کامل را وارد کنید و رمز عبور باید حداقل ۱۲ نویسه باشد.' : 'شناسه دانش‌آموزی معتبر و رمز عبور را وارد کنید.', 'error');
+      if ((studentAuthMode === 'register' && (fullName.length < 2 || !/^YDE-[A-Z2-9]{4}(?:-[A-Z2-9]{4}-[A-Z2-9]{4})?$/.test(enrollmentCode))) || (studentAuthMode === 'login' && !/^YD-[0-9]{6,}$/.test(studentCode)) || password.length < (studentAuthMode === 'register' ? 12 : 8)) return showToast(studentAuthMode === 'register' ? 'نام کامل، کد یک‌بارمصرف معتبر و رمز عبور حداقل ۱۲ نویسه‌ای را وارد کنید.' : 'شناسه دانش‌آموزی معتبر و رمز عبور را وارد کنید.', 'error');
       button.disabled = true; button.textContent = 'در حال بررسی...';
       try {
         const action = studentAuthMode === 'register' ? 'register' : 'login';
         if (!studentTurnstileToken) throw new Error('CAPTCHA_REQUIRED');
-        const result = await studentApi(action, { full_name: fullName, student_code: studentCode, password, turnstile_token: studentTurnstileToken });
+        const result = await studentApi(action, { full_name: fullName, student_code: studentCode, enrollment_code: enrollmentCode, password, turnstile_token: studentTurnstileToken });
         studentTurnstileToken = null;
         if (!result.success || !result.account_token || !result.account) throw new Error('ACCOUNT_AUTH_FAILED');
         state.studentAccount = { ...result.account, account_token: result.account_token, expires_at: result.expires_at };
@@ -883,6 +916,10 @@
           PASSWORD_CHECK_UNAVAILABLE: 'بررسی امنیت رمز موقتاً در دسترس نیست؛ چند لحظه بعد دوباره تلاش کنید.',
           PASSWORD_TOO_COMMON: 'این رمز عبور بسیار رایج یا ضعیف است؛ رمز طولانی‌تر و متفاوتی انتخاب کنید.',
           INVALID_INPUT: 'نام و نام خانوادگی معتبر وارد کنید.',
+          ENROLLMENT_CODE_REQUIRED: 'ابتدا کد یک‌بارمصرف ثبت‌نام را دریافت و وارد کنید.',
+          INVALID_ENROLLMENT_CODE: 'کد ثبت‌نام اشتباه، منقضی یا قبلاً استفاده شده است.',
+          ACCOUNT_ALREADY_EXISTS: 'برای این نام قبلاً حساب دانش‌آموزی ساخته شده است؛ از بخش ورود استفاده کنید.',
+          NAME_ALREADY_LINKED: 'این نام قبلاً به یک حساب متصل شده است؛ با پشتیبانی سامانه تماس بگیرید.',
           INVALID_LOGIN: 'شناسه دانش‌آموزی یا رمز عبور اشتباه است.',
           CAPTCHA_REQUIRED: 'ابتدا تأیید امنیتی Cloudflare را انجام بده.',
           CAPTCHA_INVALID: 'تأیید امنیتی معتبر نیست یا منقضی شده است؛ دوباره تلاش کن.',
