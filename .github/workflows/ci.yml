@@ -23,6 +23,9 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Check JavaScript syntax without dynamic evaluation
+        run: node --check js/app.js
+
       - name: Validate HTML and JavaScript
         run: |
           node <<'NODE'
@@ -55,25 +58,14 @@ jobs:
 
           const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
             .filter((match) => !/\bsrc\s*=/.test(match[1]));
-          for (let i = 0; i < scripts.length; i++) {
-            try {
-              new Function(scripts[i][2]);
-            } catch (error) {
-              console.error(`Inline script ${i + 1} has a syntax error:`, error.message);
-              process.exitCode = 1;
-            }
+          if (scripts.length !== 0) {
+            console.error('Inline script blocks are forbidden by the site CSP');
+            process.exitCode = 1;
           }
 
           if (!app) {
             console.error('External application script js/app.js is missing or empty');
             process.exitCode = 1;
-          } else {
-            try {
-              new Function(app);
-            } catch (error) {
-              console.error('External application script has a syntax error:', error.message);
-              process.exitCode = 1;
-            }
           }
 
           if (/service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(html + app)) {
