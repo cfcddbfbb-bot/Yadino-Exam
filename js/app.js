@@ -1333,7 +1333,7 @@
     async function handleAdminLogin(e) {
       e.preventDefault();
       const id = document.getElementById('adm-id').value.trim();
-      const code = document.getElementById('adm-code').value;
+      const code = document.getElementById('adm-code').value.trim();
       const button = document.getElementById('admin-login-submit');
       if (!supabaseClient) return showToast('اتصال Supabase در دسترس نیست.', 'error');
       if (!adminTurnstileToken) {
