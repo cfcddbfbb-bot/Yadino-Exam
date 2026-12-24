@@ -599,6 +599,7 @@
           if (['login', 'register'].includes(control.dataset.mode)) { studentAuthMode = control.dataset.mode; render(); }
           break;
         case 'student-puzzle-reload': loadStudentPuzzle(); break;
+        case 'student-get-enrollment-code': issueStudentEnrollmentCode(control); break;
         case 'exam-access':
           if (control.dataset.examId) {
             if (state.studentAccount) startExamAttempt(control.dataset.examId);
@@ -628,13 +629,12 @@
           break;
         }
         case 'admin-tab': {
-          const allowed = ['dashboard', 'students', 'exams', 'questions', 'codes', 'enrollment', 'results', 'designer'];
+          const allowed = ['dashboard', 'students', 'exams', 'questions', 'codes', 'results', 'designer'];
           const tab = control.dataset.adminTab;
           if (!allowed.includes(tab)) break;
           state.adminTab = tab; render();
           if (tab === 'results') loadAdminResults();
           if (tab === 'students') loadAdminStudents();
-          if (tab === 'enrollment') loadAdminEnrollmentCodes();
           break;
         }
         case 'admin-overview-refresh': refreshAdminOverview(); break;
@@ -643,12 +643,6 @@
           downloadCSV('yadino-codes.csv', ['code', 'exam_id'], lastGeneratedRawCodes.map(code => [code.raw, code.examId]));
           break;
         case 'admin-delete-student': adminDeleteStudent(control.dataset.studentId); break;
-        case 'admin-enrollment-codes-refresh': loadAdminEnrollmentCodes(); break;
-        case 'admin-revoke-enrollment-code': adminRevokeEnrollmentCode(control.dataset.codeId); break;
-        case 'copy-enrollment-code':
-          if (lastEnrollmentRawCode && navigator.clipboard?.writeText) navigator.clipboard.writeText(lastEnrollmentRawCode).then(() => showToast('کد ثبت‌نام کپی شد.', 'success')).catch(() => showToast('کپی خودکار ممکن نیست؛ کد را دستی کپی کنید.', 'warning'));
-          else showToast('کد ثبت‌نام برای کپی موجود نیست.', 'warning');
-          break;
         case 'admin-revoke-certificate': adminRevokeCertificate(control.dataset.certificateId); break;
         case 'certificate-background-delete':
           state.certTemplate.bgImage = '';
@@ -703,7 +697,6 @@
         case 'admin-create-exam': adminCreateExam(event); break;
         case 'admin-create-question': adminCreateQuestion(event); break;
         case 'admin-generate-codes': adminGenerateCodes(event); break;
-        case 'admin-create-enrollment-code': adminCreateEnrollmentCode(event); break;
       }
     });
 
@@ -798,7 +791,7 @@
         '<form data-yadino-submit="student-auth" class="space-y-4">' +
         (isRegister
           ? '<label class="block text-sm font-bold text-slate-700">نام و نام خانوادگی<input id="stu-fullname" type="text" required minlength="2" maxlength="180" autocomplete="name" placeholder="نام کامل شما" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
-            '<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 space-y-2"><p class="text-xs leading-6 text-slate-600">برای ثبت‌نام اولیه، مدیر باید نام شما را بررسی و کد یک‌بارمصرف صادر کند. کد را از مدیر دریافت کنید؛ هر کد فقط یک بار و تا ۷ روز معتبر است.</p><label class="block text-sm font-bold text-slate-700">کد یک‌بارمصرف ثبت‌نام<input id="stu-enrollment-code" type="text" required minlength="8" maxlength="32" dir="ltr" autocapitalize="characters" autocomplete="one-time-code" placeholder="YDE-XXXX-XXXX-XXXX" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono tracking-wider uppercase" /></label></div>'
+            '<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 space-y-2"><p class="text-xs leading-6 text-slate-600">ابتدا نام کامل خود را وارد کنید و روی «دریافت خودکار کد» بزنید. کد توسط سامانه ساخته می‌شود، فقط یک بار قابل استفاده است و تا ۷ روز اعتبار دارد.</p><button type="button" data-yadino-action="student-get-enrollment-code" class="w-full py-2.5 rounded-xl btn-primary text-sm font-bold">دریافت خودکار کد ثبت‌نام</button><label class="block text-sm font-bold text-slate-700">کد ثبت‌نام<input id="stu-enrollment-code" type="text" required minlength="8" maxlength="32" dir="ltr" readonly autocapitalize="characters" autocomplete="one-time-code" placeholder="پس از دریافت کد، اینجا نمایش داده می‌شود" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono tracking-wider uppercase bg-white" /></label></div>'
           : '<label class="block text-sm font-bold text-slate-700">شناسه دانش‌آموزی<input id="stu-student-code" type="text" required minlength="9" maxlength="32" dir="ltr" autocapitalize="characters" autocomplete="username" placeholder="YD-000001" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-mono tracking-wider" /></label>') +
         '<label class="block text-sm font-bold text-slate-700">رمز عبور<input id="stu-password" type="password" required minlength="' + (isRegister ? '12' : '8') + '" maxlength="128" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" placeholder="' + (isRegister ? 'حداقل ۱۲ نویسه؛ رمز تکراری یا افشاشده پذیرفته نمی‌شود' : 'رمز عبور حساب شما') + '" class="mt-1 w-full px-4 py-3 rounded-xl border border-slate-300 text-sm" /></label>' +
         '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div class="text-sm font-extrabold text-slate-800">تأیید امنیتی Cloudflare</div><div id="student-turnstile-widget" class="flex justify-center"></div><div id="student-puzzle-area" class="text-center text-xs text-slate-600" aria-live="polite">در حال آماده‌سازی CAPTCHA...</div><button type="button" data-yadino-action="student-puzzle-reload" class="text-xs font-bold text-emerald-700 underline">بارگذاری دوباره CAPTCHA</button></div>' +
@@ -855,6 +848,35 @@
       }
     }
 
+    async function issueStudentEnrollmentCode(button) {
+      const fullName = document.getElementById('stu-fullname')?.value.trim().replace(/\s+/g, ' ') || '';
+      const codeInput = document.getElementById('stu-enrollment-code');
+      if (fullName.length < 2 || fullName.length > 180) return showToast('ابتدا نام و نام خانوادگی معتبر را وارد کنید.', 'error');
+      if (!studentTurnstileToken) return showToast('ابتدا تأیید امنیتی Cloudflare را انجام دهید.', 'warning');
+      button.disabled = true;
+      const originalText = button.textContent;
+      button.textContent = 'در حال ساخت کد...';
+      try {
+        const result = await studentApi('issue_enrollment_code', { full_name: fullName, turnstile_token: studentTurnstileToken });
+        studentTurnstileToken = null;
+        if (!result.success || !/^YDE-[A-Z2-9]{4}(?:-[A-Z2-9]{4}-[A-Z2-9]{4})?$/.test(result.code || '')) throw new Error('ENROLLMENT_CODE_ISSUE_FAILED');
+        if (codeInput) codeInput.value = result.code;
+        showToast('کد ثبت‌نام ساخته شد. برای تکمیل ثبت‌نام، تأیید امنیتی را دوباره انجام دهید.', 'success');
+        if (window.turnstile && studentTurnstileWidgetId !== null) window.turnstile.reset(studentTurnstileWidgetId);
+      } catch (error) {
+        const messages = {
+          ACCOUNT_ALREADY_EXISTS: 'برای این نام قبلاً حساب ساخته شده است؛ از بخش ورود استفاده کنید.',
+          CAPTCHA_INVALID: 'تأیید امنیتی معتبر نیست؛ دوباره تلاش کنید.',
+          CAPTCHA_NOT_CONFIGURED: 'تنظیمات تأیید امنیتی سرور کامل نیست.',
+          ENROLLMENT_CODE_ISSUE_FAILED: 'ساخت کد ثبت‌نام انجام نشد؛ دوباره تلاش کنید.'
+        };
+        showToast(messages[error.message] || 'دریافت کد ثبت‌نام ناموفق بود.', 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    }
+
     async function handleStudentAccountAuth(e) {
       e.preventDefault();
       const fullName = studentAuthMode === 'register' ? document.getElementById('stu-fullname').value.trim().replace(/\s+/g, ' ') : '';
@@ -885,7 +907,7 @@
           PASSWORD_CHECK_UNAVAILABLE: 'بررسی امنیت رمز موقتاً در دسترس نیست؛ چند لحظه بعد دوباره تلاش کنید.',
           PASSWORD_TOO_COMMON: 'این رمز عبور بسیار رایج یا ضعیف است؛ رمز طولانی‌تر و متفاوتی انتخاب کنید.',
           INVALID_INPUT: 'نام و نام خانوادگی معتبر وارد کنید.',
-          ENROLLMENT_CODE_REQUIRED: 'ابتدا کد یک‌بارمصرف ثبت‌نام را دریافت و وارد کنید.',
+          ENROLLMENT_CODE_REQUIRED: 'ابتدا کد یک‌بارمصرف ثبت‌نام را از سامانه دریافت کنید.',
           INVALID_ENROLLMENT_CODE: 'کد ثبت‌نام اشتباه، منقضی یا قبلاً استفاده شده است.',
           ACCOUNT_ALREADY_EXISTS: 'برای این نام قبلاً حساب دانش‌آموزی ساخته شده است؛ از بخش ورود استفاده کنید.',
           NAME_ALREADY_LINKED: 'این نام قبلاً به یک حساب متصل شده است؛ با پشتیبانی سامانه تماس بگیرید.',
@@ -1424,7 +1446,7 @@
 
     function renderAdminPanel() {
       if (!state.adminSession) return renderAdminLogin();
-      const tabs = ['dashboard','students','exams','questions','codes','enrollment','results','designer'];
+      const tabs = ['dashboard','students','exams','questions','codes','results','designer'];
       return `
         <section class="max-w-7xl mx-auto px-4 py-6">
           <div class="flex justify-between items-center mb-5">
@@ -1432,9 +1454,9 @@
             <button data-yadino-action="admin-logout" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">خروج</button>
           </div>
           <div class="flex flex-wrap gap-2 mb-6">
-            ${tabs.map(t => `<button data-yadino-action="admin-tab" data-admin-tab="${escapeHtml(t)}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',students:'دانش‌آموزان',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای آزمون',enrollment:'کد ثبت‌نام',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
+            ${tabs.map(t => `<button data-yadino-action="admin-tab" data-admin-tab="${escapeHtml(t)}" class="px-4 py-2 rounded-xl text-xs font-bold ${state.adminTab===t?'btn-primary':'bg-white border'}">${({dashboard:'داشبورد',students:'دانش‌آموزان',exams:'آزمون‌ها',questions:'سؤال‌ها',codes:'کدهای آزمون',results:'نتایج و گواهی‌ها',designer:'طراحی گواهی'})[t]}</button>`).join('')}
           </div>
-          ${state.adminTab === 'students' ? renderAdminStudents() : state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'enrollment' ? renderAdminEnrollment() : state.adminTab === 'results' ? renderAdminResults() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm space-y-4"><h3 class="font-black text-lg">نمای کلی سامانه</h3><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><div class="rounded-2xl bg-brand-50 p-4"><div class="text-xs text-brand-700">دانش‌آموزان ثبت‌نام‌شده</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_accounts ?? '—'))}</div></div><div class="rounded-2xl bg-emerald-50 p-4"><div class="text-xs text-emerald-700">آزمون‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.exams ?? '—'))}</div></div><div class="rounded-2xl bg-slate-50 p-4"><div class="text-xs text-slate-600">تلاش‌های آزمون</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_attempts ?? '—'))}</div></div><div class="rounded-2xl bg-amber-50 p-4"><div class="text-xs text-amber-700">گواهی‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_issued_certificates ?? '—'))}</div></div></div><div class="flex flex-wrap gap-3"><button data-yadino-action="admin-overview-refresh" class="px-4 py-2 rounded-xl border font-bold text-brand-700">به‌روزرسانی آمار</button><button data-yadino-action="admin-students-tab" class="px-4 py-2 rounded-xl btn-primary font-bold">مدیریت دانش‌آموزان</button></div></div>`}
+          ${state.adminTab === 'students' ? renderAdminStudents() : state.adminTab === 'exams' ? renderAdminExams() : state.adminTab === 'questions' ? renderAdminQuestions() : state.adminTab === 'codes' ? renderAdminCodes() : state.adminTab === 'results' ? renderAdminResults() : state.adminTab === 'designer' ? renderCertDesigner() : `<div class="glass-card rounded-2xl p-6 text-sm space-y-4"><h3 class="font-black text-lg">نمای کلی سامانه</h3><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"><div class="rounded-2xl bg-brand-50 p-4"><div class="text-xs text-brand-700">دانش‌آموزان ثبت‌نام‌شده</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_accounts ?? '—'))}</div></div><div class="rounded-2xl bg-emerald-50 p-4"><div class="text-xs text-emerald-700">آزمون‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.exams ?? '—'))}</div></div><div class="rounded-2xl bg-slate-50 p-4"><div class="text-xs text-slate-600">تلاش‌های آزمون</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_student_attempts ?? '—'))}</div></div><div class="rounded-2xl bg-amber-50 p-4"><div class="text-xs text-amber-700">گواهی‌ها</div><div class="text-3xl font-black mt-2">${escapeHtml(String(state.adminOverview?.yadino_issued_certificates ?? '—'))}</div></div></div><div class="flex flex-wrap gap-3"><button data-yadino-action="admin-overview-refresh" class="px-4 py-2 rounded-xl border font-bold text-brand-700">به‌روزرسانی آمار</button><button data-yadino-action="admin-students-tab" class="px-4 py-2 rounded-xl btn-primary font-bold">مدیریت دانش‌آموزان</button></div></div>`}
         </section>
       `;
     }
